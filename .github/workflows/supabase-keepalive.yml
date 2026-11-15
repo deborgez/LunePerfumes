@@ -2,22 +2,42 @@ name: Supabase keep-alive
 
 on:
   schedule:
-    - cron: '0 12 */2 * *'
+    - cron: '0 12 * * *'
   workflow_dispatch:
   push:
     paths:
       - '.github/workflows/supabase-keepalive.yml'
 
 env:
+  SUPABASE_URL: https://kkfgiijmuyucrojysnso.supabase.co
   SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtrZmdpaWptdXl1Y3JvanlzbnNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU2OTgxMDQsImV4cCI6MjEwMTI3NDEwNH0.kJL7v6_ikYfIGkijLlvvV71AG908L0FYSJMjw9-oukg
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Supabase REST endpoint
+      - name: Write to the database (counts as real activity)
         run: |
-          curl -fsS --retry 3 --retry-delay 10 \
-            "https://kkfgiijmuyucrojysnso.supabase.co/rest/v1/perfumes?select=id&limit=1" \
+          rc=0
+          curl -fsS --retry 3 --retry-delay 15 -X POST \
+            "$SUPABASE_URL/rest/v1/keepalive?on_conflict=id" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: resolution=merge-duplicates,return=minimal" \
+            -d "{\"id\":1,\"pinged_at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}" || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            if [ "$rc" -eq 6 ]; then
+              echo "::error::Projeto Supabase PAUSADO (host nao resolve). Restaure em https://supabase.com/dashboard/project/kkfgiijmuyucrojysnso"
+            else
+              echo "::error::Escrita no Supabase falhou (curl exit $rc). Se for 404, rode legacy/migration_keepalive.sql no SQL Editor."
+            fi
+            exit "$rc"
+          fi
+
+      - name: Read from the database
+        run: |
+          curl -fsS --retry 3 --retry-delay 15 -o /dev/null \
+            "$SUPABASE_URL/rest/v1/perfumes?select=id&limit=1" \
             -H "apikey: $SUPABASE_ANON_KEY" \
             -H "Authorization: Bearer $SUPABASE_ANON_KEY"
