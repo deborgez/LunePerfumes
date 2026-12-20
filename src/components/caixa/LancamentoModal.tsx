@@ -6,14 +6,15 @@ import { Btn, FormGroup, Input, MaskedDecimalInput, Select } from '@/components/
 import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
 import { tod } from '@/lib/format';
-import type { LancamentoTipo } from '@/lib/types';
+import type { Lancamento, LancamentoTipo } from '@/lib/types';
 
 interface LancamentoModalProps {
   open: boolean;
   onClose: () => void;
+  editing?: Lancamento | null;
 }
 
-export default function LancamentoModal({ open, onClose }: LancamentoModalProps) {
+export default function LancamentoModal({ open, onClose, editing }: LancamentoModalProps) {
   const { saveLancamento } = useData();
   const toast = useToast();
   const [tipo, setTipo] = useState<LancamentoTipo>('entrada');
@@ -25,12 +26,12 @@ export default function LancamentoModal({ open, onClose }: LancamentoModalProps)
   useEffect(() => {
     if (!open) return;
     /* eslint-disable react-hooks/set-state-in-effect -- reinitialize form fields when modal opens */
-    setTipo('entrada');
-    setDescricao('');
-    setValor(0);
-    setData(tod());
+    setTipo(editing?.tipo ?? 'entrada');
+    setDescricao(editing?.descricao ?? '');
+    setValor(editing?.valor ?? 0);
+    setData(editing?.data ?? tod());
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [open]);
+  }, [open, editing]);
 
   async function handleSave() {
     if (valor <= 0) {
@@ -38,7 +39,7 @@ export default function LancamentoModal({ open, onClose }: LancamentoModalProps)
       return;
     }
     setSaving(true);
-    const ok = await saveLancamento({ tipo, descricao: descricao.trim(), valor, data });
+    const ok = await saveLancamento(editing?.id ?? null, { tipo, descricao: descricao.trim(), valor, data });
     setSaving(false);
     if (ok) onClose();
   }
@@ -47,7 +48,7 @@ export default function LancamentoModal({ open, onClose }: LancamentoModalProps)
     <Modal
       open={open}
       onClose={onClose}
-      title="Novo lançamento"
+      title={editing ? 'Editar lançamento' : 'Novo lançamento'}
       footer={
         <>
           <Btn onClick={onClose} className="flex-1 max-md:py-3.5">

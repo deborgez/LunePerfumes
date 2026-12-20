@@ -1,40 +1,44 @@
 import { supabase } from './supabase';
-import type { Cliente, Essencia, Genero, Insumo, Lancamento, Perfume, ReceitaItem, Venda, VendaStatus, Vendedor } from './types';
+import type { Cliente, Essencia, Genero, Insumo, Lancamento, Perfume, ReceitaItem, Venda, Vendedor } from './types';
+import type { DeltaEstoque } from './vendaLogic';
 
-export async function getEssencias(): Promise<Essencia[]> {
-  const { data, error } = await supabase.from('essencias').select('*').order('created_at', { ascending: true });
-  if (error) throw error;
-  return data || [];
+// O Supabase devolve no máximo 1000 linhas por consulta; busca em páginas até acabar.
+const PAGINA = 1000;
+async function todas<T>(tabela: string, colunas: string, ordem: string, ascending: boolean): Promise<T[]> {
+  const linhas: T[] = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .from(tabela)
+      .select(colunas)
+      .order(ordem, { ascending })
+      .order('id', { ascending })
+      .range(linhas.length, linhas.length + PAGINA - 1);
+    if (error) throw error;
+    linhas.push(...((data || []) as T[]));
+    if (!data || data.length < PAGINA) return linhas;
+  }
 }
-export async function getInsumos(): Promise<Insumo[]> {
-  const { data, error } = await supabase.from('insumos').select('*').order('created_at', { ascending: true });
-  if (error) throw error;
-  return data || [];
+
+export function getEssencias(): Promise<Essencia[]> {
+  return todas<Essencia>('essencias', '*', 'created_at', true);
 }
-export async function getPerfumes(): Promise<Perfume[]> {
-  const { data, error } = await supabase.from('perfumes').select('*').order('created_at', { ascending: true });
-  if (error) throw error;
-  return data || [];
+export function getInsumos(): Promise<Insumo[]> {
+  return todas<Insumo>('insumos', '*', 'created_at', true);
 }
-export async function getVendas(): Promise<Venda[]> {
-  const { data, error } = await supabase.from('vendas').select('*').order('created_at', { ascending: false });
-  if (error) throw error;
-  return data || [];
+export function getPerfumes(): Promise<Perfume[]> {
+  return todas<Perfume>('perfumes', '*', 'created_at', true);
 }
-export async function getClientes(): Promise<Cliente[]> {
-  const { data, error } = await supabase.from('clientes').select('*').order('nome', { ascending: true });
-  if (error) throw error;
-  return data || [];
+export function getVendas(): Promise<Venda[]> {
+  return todas<Venda>('vendas', '*', 'created_at', false);
 }
-export async function getVendedores(): Promise<Vendedor[]> {
-  const { data, error } = await supabase.from('vendedores').select('*').order('nome', { ascending: true });
-  if (error) throw error;
-  return data || [];
+export function getClientes(): Promise<Cliente[]> {
+  return todas<Cliente>('clientes', '*', 'nome', true);
 }
-export async function getLancamentos(): Promise<Lancamento[]> {
-  const { data, error } = await supabase.from('lancamentos').select('*').order('data', { ascending: false });
-  if (error) throw error;
-  return data || [];
+export function getVendedores(): Promise<Vendedor[]> {
+  return todas<Vendedor>('vendedores', '*', 'nome', true);
+}
+export function getLancamentos(): Promise<Lancamento[]> {
+  return todas<Lancamento>('lancamentos', '*', 'data', false);
 }
 
 export async function createEssencia(body: Omit<Essencia, 'id' | 'created_at'>): Promise<Essencia> {
@@ -110,25 +114,32 @@ export interface VendaInsert {
   receita_valor: number;
   custo_valor: number;
   lucro_valor: number;
+  created_at?: string;
 }
 
-export async function createVendas(bodies: VendaInsert[]): Promise<Venda[]> {
-  const { data, error } = await supabase.from('vendas').insert(bodies).select();
-  if (error) throw error;
-  return data || [];
+export interface Operacao {
+  inserir?: VendaInsert[];
+  atualizar?: (Partial<Venda> & { id: number })[];
+  excluir?: number[];
+  estoque?: DeltaEstoque[];
 }
-export async function updateVendaStatus(id: number, status: VendaStatus): Promise<void> {
-  const { error } = await supabase.from('vendas').update({ status }).eq('id', id);
-  if (error) throw error;
+
+export interface ResultadoOperacao {
+  vendas: Venda[];
+  essencias: { id: number; estoque: number }[];
+  insumos: { id: number; estoque: number }[];
 }
-export async function updateVenda(id: number, body: Partial<Venda>): Promise<Venda> {
-  const { data, error } = await supabase.from('vendas').update(body).eq('id', id).select();
+
+// Ver legacy/migration_vendas_transacao.sql.
+export async function aplicarOperacao({ inserir = [], atualizar = [], excluir = [], estoque = [] }: Operacao): Promise<ResultadoOperacao> {
+  const { data, error } = await supabase.rpc('aplicar_operacao', {
+    p_inserir: inserir,
+    p_atualizar: atualizar,
+    p_excluir: excluir,
+    p_estoque: estoque,
+  });
   if (error) throw error;
-  return data![0];
-}
-export async function deleteVendas(ids: number[]): Promise<void> {
-  const { error } = await supabase.from('vendas').delete().in('id', ids);
-  if (error) throw error;
+  return data as ResultadoOperacao;
 }
 
 export async function createCliente(body: Omit<Cliente, 'id' | 'created_at'>): Promise<Cliente> {
@@ -166,17 +177,13 @@ export async function createLancamento(body: Omit<Lancamento, 'id' | 'created_at
   if (error) throw error;
   return data![0];
 }
+export async function updateLancamento(id: number, body: Partial<Lancamento>): Promise<Lancamento> {
+  const { data, error } = await supabase.from('lancamentos').update(body).eq('id', id).select();
+  if (error) throw error;
+  return data![0];
+}
 export async function deleteLancamento(id: number): Promise<void> {
   const { error } = await supabase.from('lancamentos').delete().eq('id', id);
-  if (error) throw error;
-}
-
-export async function patchEstoque(
-  tabela: 'essencias' | 'insumos',
-  id: number,
-  estoque: number
-): Promise<void> {
-  const { error } = await supabase.from(tabela).update({ estoque }).eq('id', id);
   if (error) throw error;
 }
 

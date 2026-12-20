@@ -3,8 +3,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { ToastProvider } from '@/context/ToastContext';
-import { DataProvider } from '@/context/DataContext';
-import AppShell from '@/components/layout/AppShell';
+import AuthGate from '@/components/auth/AuthGate';
 
 const inter = Inter({
   variable: '--font-inter',
@@ -23,9 +22,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-screen font-sans antialiased" style={{ fontFamily: 'var(--font-inter), sans-serif' }}>
         <ThemeProvider>
           <ToastProvider>
-            <DataProvider>
-              <AppShell>{children}</AppShell>
-            </DataProvider>
+            <AuthGate>{children}</AuthGate>
           </ToastProvider>
         </ThemeProvider>
       </body>

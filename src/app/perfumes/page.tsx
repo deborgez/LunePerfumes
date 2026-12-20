@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { IconDroplet, IconPlus, IconEdit, IconTrash } from '@tabler/icons-react';
 import { useData } from '@/context/DataContext';
+import CampoBusca from '@/components/shared/CampoBusca';
+import { buscar } from '@/lib/relatorio';
 import { Btn, Card, CardHeader, Badge } from '@/components/shared/ui';
 import PerfumeModal from '@/components/perfumes/PerfumeModal';
 import { custo1 } from '@/lib/business';
@@ -14,6 +16,9 @@ export default function PerfumesPage() {
   const { perfumes, essencias, insumos, deletePerfume } = useData();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Perfume | null>(null);
+
+  const [busca, setBusca] = useState('');
+  const lista = buscar(perfumes, busca, (p) => [p.nome, p.marca, p.inspiracao, p.fornecedor]);
 
   function openNew() {
     setEditing(null);
@@ -41,6 +46,8 @@ export default function PerfumesPage() {
           }
         />
 
+        <CampoBusca value={busca} onChange={setBusca} placeholder="Buscar por nome, marca, inspiração ou fornecedor..." />
+
         {/* Desktop table */}
         <div className="hidden overflow-x-auto rounded-lg border border-[var(--border)] md:block">
           <table className="w-full border-collapse text-[13px]">
@@ -57,15 +64,15 @@ export default function PerfumesPage() {
               </tr>
             </thead>
             <tbody>
-              {!perfumes.length ? (
+              {!lista.length ? (
                 <tr>
                   <td colSpan={10} className="p-8 text-center text-[13px] text-[var(--text-hint)]">
                     <IconDroplet size={24} className="mx-auto mb-1.5" />
-                    Nenhum perfume
+                    {busca ? 'Nada encontrado' : 'Nenhum perfume'}
                   </td>
                 </tr>
               ) : (
-                perfumes.map((p) => {
+                lista.map((p) => {
                   const c = custo1(p, essencias, insumos);
                   const l = p.preco - c;
                   const mg = p.preco > 0 ? Math.round((l / p.preco) * 100) : 0;
@@ -111,10 +118,10 @@ export default function PerfumesPage() {
 
         {/* Mobile list */}
         <div className="md:hidden">
-          {!perfumes.length ? (
-            <p className="py-5 text-center text-[13px] text-[var(--text-hint)]">Nenhum perfume cadastrado</p>
+          {!lista.length ? (
+            <p className="py-5 text-center text-[13px] text-[var(--text-hint)]">{busca ? 'Nada encontrado' : 'Nenhum perfume cadastrado'}</p>
           ) : (
-            perfumes.map((p) => {
+            lista.map((p) => {
               const c = custo1(p, essencias, insumos);
               const l = p.preco - c;
               const mg = p.preco > 0 ? Math.round((l / p.preco) * 100) : 0;

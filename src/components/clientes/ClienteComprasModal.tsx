@@ -3,7 +3,7 @@
 import Modal from '@/components/shared/Modal';
 import { Badge } from '@/components/shared/ui';
 import { fd, fmt } from '@/lib/format';
-import { agruparPorClienteECompra } from '@/lib/vendasGrouping';
+import { agruparPorClienteECompra, ehPresente } from '@/lib/vendasGrouping';
 import type { Cliente, Perfume, Venda } from '@/lib/types';
 
 interface ClienteComprasModalProps {
@@ -43,6 +43,7 @@ export default function ClienteComprasModal({ cliente, vendas, perfumes, onClose
                     {v.status === 'pendente' && v.venc ? ` · Vence ${fd(v.venc)}` : ''}
                   </span>
                   <span className="flex items-center gap-1.5">
+                    {ehPresente(v) && <Badge color="purple">Presente</Badge>}
                     <span className="text-[var(--text)]">{fmt(v.receita_valor)}</span>
                     <Badge color={v.status === 'pago' ? 'green' : 'amber'}>{v.status === 'pago' ? 'Pago' : 'Pendente'}</Badge>
                   </span>

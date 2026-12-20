@@ -1,6 +1,6 @@
 'use client';
 
-import { IconCash, IconClock, IconTrendingUp, IconChartBar, IconDroplet, IconCrown } from '@tabler/icons-react';
+import { IconCash, IconClock, IconTrendingUp, IconChartBar, IconDroplet, IconCrown, IconAlertTriangle } from '@tabler/icons-react';
 import { useData } from '@/context/DataContext';
 import { StatCard, Card, CardHeader } from '@/components/shared/ui';
 import RevenueChart from '@/components/dashboard/RevenueChart';
@@ -8,11 +8,16 @@ import SalesChart from '@/components/dashboard/SalesChart';
 import TopClientes from '@/components/dashboard/TopClientes';
 import TopVendedores from '@/components/dashboard/TopVendedores';
 import { fmt } from '@/lib/format';
+import Cobrancas from '@/components/dashboard/Cobrancas';
+import StockBars from '@/components/dashboard/StockBars';
+import { ESSENCIA_ESTOQUE_BAIXO_ML, ESSENCIA_ESTOQUE_REF, INSUMO_ESTOQUE_BAIXO, sortByEstoqueAsc } from '@/lib/business';
 import { GENEROS, GENERO_LABEL } from '@/lib/genero';
 import { contarVendasDistintas } from '@/lib/vendasGrouping';
 
 export default function DashboardPage() {
-  const { vendas, perfumes, clientes, vendedores, lancamentos } = useData();
+  const { vendas, perfumes, clientes, vendedores, lancamentos, essencias, insumos } = useData();
+  const essenciasBaixas = sortByEstoqueAsc(essencias.filter((e) => e.estoque < ESSENCIA_ESTOQUE_BAIXO_ML));
+  const insumosBaixos = sortByEstoqueAsc(insumos.filter((i) => i.estoque < INSUMO_ESTOQUE_BAIXO));
   const porGenero = GENEROS.map((g) => ({
     genero: g,
     label: GENERO_LABEL[g],
@@ -58,6 +63,32 @@ export default function DashboardPage() {
         <StatCard label="Lucro" value={fmt(lu)} icon={<IconTrendingUp size={14} />} sub="vendas pagas" color="purple" />
         <StatCard label="Faturamento" value={fmt(tot)} icon={<IconChartBar size={14} />} sub={`${contarVendasDistintas(vendas)} vendas`} />
       </div>
+
+      <Card className="mb-3.5">
+        <CardHeader title="Parcelas vencidas" icon={<IconAlertTriangle size={17} />} />
+        <Cobrancas vendas={vendas} clientes={clientes} />
+      </Card>
+
+      {(essenciasBaixas.length > 0 || insumosBaixos.length > 0) && (
+        <Card className="mb-3.5">
+          <CardHeader title="Estoque baixo" icon={<IconAlertTriangle size={17} />} />
+          <div className="grid grid-cols-1 gap-x-6 md:grid-cols-2">
+            {[
+              { titulo: 'Essências', itens: essenciasBaixas, tipo: 'ml', ref: ESSENCIA_ESTOQUE_REF },
+              { titulo: 'Insumos', itens: insumosBaixos, tipo: undefined, ref: undefined },
+            ].map((g) =>
+              !g.itens.length ? null : (
+                <div key={g.titulo}>
+                  <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-hint)]">
+                    {g.titulo} ({g.itens.length})
+                  </div>
+                  <StockBars list={g.itens.slice(0, 5)} forceTipo={g.tipo} refValue={g.ref} />
+                </div>
+              )
+            )}
+          </div>
+        </Card>
+      )}
 
       <Card className="mb-3.5">
         <CardHeader title="Perfumes cadastrados" icon={<IconDroplet size={17} />} />

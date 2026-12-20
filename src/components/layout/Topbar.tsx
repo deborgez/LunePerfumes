@@ -1,10 +1,11 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { IconMoon, IconSun, IconRefresh } from '@tabler/icons-react';
+import { IconLogout, IconMoon, IconSun, IconRefresh } from '@tabler/icons-react';
 import { PAGE_TITLES } from './nav-items';
 import { useTheme } from '@/context/ThemeContext';
 import { useData } from '@/context/DataContext';
+import { supabase } from '@/lib/supabase';
 
 export default function Topbar() {
   const pathname = usePathname();
@@ -31,6 +32,15 @@ export default function Topbar() {
           className="inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface)] px-[13px] py-[7px] text-xs font-medium text-[var(--text)] transition-[background,transform] hover:bg-[var(--surface2)] active:scale-[0.97]"
         >
           {dark ? <IconSun size={16} /> : <IconMoon size={16} />}
+        </button>
+        <button
+          onClick={() => supabase.auth.signOut({ scope: 'local' })}
+          aria-label="Sair"
+          title="Sair"
+          className="inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface)] px-[13px] py-[7px] text-xs font-medium text-[var(--text)] transition-[background,transform] hover:bg-[var(--surface2)] active:scale-[0.97]"
+        >
+          <IconLogout size={16} />
+          <span className="hidden md:inline"> Sair</span>
         </button>
       </div>
     </div>

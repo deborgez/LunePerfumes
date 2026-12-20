@@ -14,11 +14,11 @@ export interface ClienteGroup {
   compras: CompraGroup[];
 }
 
-// Uma parcela pertence à mesma compra quando perfume, cliente, data e total de
-// parcelas coincidem — as parcelas de uma venda parcelada são criadas juntas.
+// Linhas da mesma compra são criadas juntas e têm o mesmo created_at (o recebimento
+// parcial copia o da original). Duas compras iguais no mesmo dia ficam separadas.
 export function chaveDaCompra(v: Venda): string {
   const clienteKey = v.cliente_id != null ? `id:${v.cliente_id}` : `nome:${v.cliente || '—'}`;
-  return `${v.perf_id}|${clienteKey}|${v.parcela_total ?? 'unica'}|${v.data}`;
+  return `${v.perf_id}|${clienteKey}|${v.parcela_total ?? 'unica'}|${v.created_at ?? v.data}`;
 }
 
 export function contarVendasDistintas(vendas: Venda[]): number {
@@ -103,4 +103,98 @@ export function agruparPorClienteECompra(vendas: Venda[], perfumes: Perfume[]): 
   });
   clientes.sort((a, b) => a.clienteNome.localeCompare(b.clienteNome, 'pt-BR'));
   return clientes;
+}
+
+// Presente: venda à vista de valor zero (baixa o estoque, não entra dinheiro).
+export function ehPresente(v: Venda): boolean {
+  return v.tipo === 'avista' && Math.round((v.receita_valor || 0) * 100) === 0;
+}
+
+export interface ResumoVendas {
+  compras: number;
+  unidades: number;
+  vendido: number;
+  recebido: number;
+  aReceber: number;
+  vencido: number;
+  presentes: number;
+}
+
+export function resumoVendas(vendas: Venda[], hoje: string): ResumoVendas {
+  const compras = new Map<string, Venda>();
+  let vendido = 0,
+    recebido = 0,
+    vencido = 0;
+  for (const v of vendas) {
+    compras.set(chaveDaCompra(v), v);
+    const cents = Math.round((v.receita_valor || 0) * 100);
+    vendido += cents;
+    if (v.status === 'pago') recebido += cents;
+    else if (v.venc && v.venc < hoje) vencido += cents;
+  }
+  const lista = [...compras.values()];
+  const presentes = lista.filter(ehPresente);
+  return {
+    compras: lista.length - presentes.length,
+    unidades: lista.reduce((s, v) => s + v.qty, 0),
+    vendido: vendido / 100,
+    recebido: recebido / 100,
+    aReceber: (vendido - recebido) / 100,
+    vencido: vencido / 100,
+    presentes: presentes.length,
+  };
+}
+
+export type Situacao = 'receber' | 'paga' | 'presente';
+
+export interface Compra {
+  key: string;
+  clienteNome: string;
+  perfId: number;
+  perfumeNome: string;
+  qty: number;
+  vendedor: string | null;
+  tipo: Venda['tipo'];
+  data: string;
+  itens: Venda[];
+  total: number;
+  aberto: number;
+  parcelaTotal: number;
+  parcelasPagas: number;
+  proximoVenc: string | null;
+  situacao: Situacao;
+}
+
+/** Uma linha por compra, com a situação dela: ainda a receber, quitada ou presente. */
+export function listarCompras(vendas: Venda[], perfumes: Perfume[]): Compra[] {
+  const grupos = new Map<string, Venda[]>();
+  for (const v of vendas) {
+    const k = chaveDaCompra(v);
+    grupos.set(k, [...(grupos.get(k) ?? []), v]);
+  }
+  return [...grupos].map(([key, linhas]) => {
+    const itens = [...linhas].sort((a, b) => (a.parcela_num || 0) - (b.parcela_num || 0) || a.id - b.id);
+    const v = itens[0];
+    const abertas = itens.filter((x) => x.status === 'pendente');
+    const soma = (l: Venda[]) => l.reduce((s, x) => s + Math.round((x.receita_valor || 0) * 100), 0) / 100;
+    const parcelaTotal = v.parcela_total || 1;
+    return {
+      key,
+      clienteNome: v.cliente || '—',
+      perfId: v.perf_id,
+      perfumeNome: perfumes.find((p) => p.id === v.perf_id)?.nome ?? '—',
+      qty: v.qty,
+      vendedor: v.vendedor,
+      tipo: v.tipo,
+      // O recebimento parcial tem data própria; a da compra é a mais antiga.
+      data: itens.map((x) => x.data).sort()[0],
+      itens,
+      total: soma(itens),
+      aberto: soma(abertas),
+      parcelaTotal,
+      parcelasPagas: parcelaTotal - new Set(abertas.map((x) => x.parcela_num ?? 1)).size,
+      proximoVenc: abertas.map((x) => x.venc).filter((d): d is string => !!d).sort()[0] ?? null,
+      situacao: abertas.length ? 'receber' : ehPresente(v) ? 'presente' : 'paga',
+    };
+  });
 }

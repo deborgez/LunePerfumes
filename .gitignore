@@ -44,3 +44,6 @@ next-env.d.ts
 # fonte Panton (trial, arquivos completos originais do usuário — não versionar)
 /Fonts
 /Modelo Etiqueta
+
+# relatórios com dados de clientes — não versionar
+/relatorios

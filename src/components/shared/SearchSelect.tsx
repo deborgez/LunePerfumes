@@ -43,11 +43,6 @@ export default function SearchSelect({
   const selected = options.find((o) => o.value === value);
 
   useEffect(() => {
-    if (!open) setQuery(selected ? selected.label : '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only resync display text when closed, not on every keystroke
-  }, [value, selected?.label, open]);
-
-  useEffect(() => {
     function onDocClick(e: MouseEvent) {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false);
@@ -79,9 +74,10 @@ export default function SearchSelect({
       <div className="relative">
         <input
           ref={inputRef}
-          value={query}
+          value={open ? query : (selected?.label ?? '')}
           placeholder={placeholder}
           onFocus={(e) => {
+            setQuery(selected?.label ?? '');
             setOpen(true);
             e.target.select();
           }}
@@ -96,7 +92,6 @@ export default function SearchSelect({
             }
             if (e.key === 'Escape') {
               setOpen(false);
-              setQuery(selected ? selected.label : '');
               inputRef.current?.blur();
             }
           }}

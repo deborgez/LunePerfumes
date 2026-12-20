@@ -4,6 +4,10 @@ import type { AllItem, Essencia, Insumo, ItemTipo, Perfume, ReceitaItem } from '
 // e priorizar itens com pouco estoque (independente do estoque_inicial de cada uma).
 export const ESSENCIA_ESTOQUE_REF = 500;
 
+// Abaixo disto o item aparece no aviso de estoque baixo.
+export const ESSENCIA_ESTOQUE_BAIXO_ML = 100;
+export const INSUMO_ESTOQUE_BAIXO = 20;
+
 export function sortByEstoqueAsc<T extends { estoque: number }>(list: T[]): T[] {
   return [...list].sort((a, b) => a.estoque - b.estoque);
 }

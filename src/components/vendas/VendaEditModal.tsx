@@ -85,7 +85,7 @@ export default function VendaEditModal({ itens, onClose }: VendaEditModalProps) 
     >
       {itens && itens.length > 1 && (
         <p className="mb-2.5 text-[12px] text-[var(--text-hint)]">
-          Venda parcelada em {itens.length}x — o valor será redistribuído igualmente entre as parcelas.
+          Compra em {itens.length} lançamentos — se o total mudar, a diferença fica nas parcelas em aberto. O que já foi recebido não muda.
         </p>
       )}
       <div className="mb-2.5">
@@ -143,6 +143,17 @@ export default function VendaEditModal({ itens, onClose }: VendaEditModalProps) 
           )}
         </FormGroup>
       </div>
+      {single && single.tipo === 'avista' && (
+        <label className="mb-2.5 flex items-center gap-2 text-[13px] text-[var(--text)]">
+          <input
+            type="checkbox"
+            checked={preco === 0}
+            onChange={(e) => setPreco(e.target.checked ? 0 : (perfumes.find((p) => p.id === perfId)?.preco ?? 0))}
+            className="h-4 w-4 accent-[var(--brand)]"
+          />
+          Presente (valor zerado)
+        </label>
+      )}
       {single && single.status === 'pendente' && (
         <div>
           <FormGroup label="Vencimento">

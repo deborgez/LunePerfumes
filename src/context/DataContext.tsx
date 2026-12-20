@@ -3,10 +3,19 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { useToast } from './ToastContext';
 import * as q from '@/lib/queries';
-import { fmt, tod } from '@/lib/format';
+import { receitaOf } from '@/lib/business';
+import { deltasDeEstoque, dividirValor, redistribuirValores } from '@/lib/vendaLogic';
+import { dataLocal, fmt, tod } from '@/lib/format';
 import type { Cliente, Essencia, Genero, Insumo, Lancamento, LancamentoTipo, Perfume, ReceitaItem, Venda, VendaStatus, Vendedor } from '@/lib/types';
 
 type SyncStatus = 'spin' | 'ok' | 'err';
+
+function mensagemErro(e: unknown) {
+  const { code, message } = e as { code?: string; message?: string };
+  // 23503: o registro é usado por outro (ex.: perfume que já tem vendas).
+  if (code === '23503') return 'Não é possível excluir: já existem vendas ligadas a este item.';
+  return 'Erro: ' + (message || 'não foi possível concluir');
+}
 
 interface DataContextValue {
   essencias: Essencia[];
@@ -46,7 +55,7 @@ interface DataContextValue {
   saveVendedor: (id: number | null, body: Omit<Vendedor, 'id' | 'created_at'>) => Promise<boolean>;
   deleteVendedor: (id: number) => Promise<void>;
 
-  saveLancamento: (body: { tipo: LancamentoTipo; descricao: string; valor: number; data: string }) => Promise<boolean>;
+  saveLancamento: (id: number | null, body: { tipo: LancamentoTipo; descricao: string; valor: number; data: string }) => Promise<boolean>;
   deleteLancamento: (id: number) => Promise<void>;
 
   deleteVendaCompra: (itens: Venda[]) => Promise<void>;
@@ -152,8 +161,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await q.deleteEssencia(id);
       setEssencias((prev) => prev.filter((x) => x.id !== id));
       toast('Removida');
-    } catch {
-      toast('Erro', 'err');
+    } catch (e) {
+      toast(mensagemErro(e), 'err');
     }
   }
 
@@ -180,8 +189,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await q.deleteInsumo(id);
       setInsumos((prev) => prev.filter((x) => x.id !== id));
       toast('Removido');
-    } catch {
-      toast('Erro', 'err');
+    } catch (e) {
+      toast(mensagemErro(e), 'err');
     }
   }
 
@@ -192,7 +201,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (!item) return;
     const nEst = item.estoque + (addQ || 0);
     const nCstF = novoCusto > 0 ? novoCusto : item.custo;
-    const nUnit = nEst > 0 ? nCstF / nEst : 0;
+    // Com estoque negativo, o custo se refere ao lote que está entrando.
+    const base = item.estoque < 0 ? addQ : nEst;
+    const nUnit = base > 0 ? nCstF / base : item.unit;
     try {
       const r = await q.repor(tabela, id, { estoque: nEst, custo: nCstF, unit: nUnit });
       if (tipo === 'essencia') {
@@ -201,8 +212,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setInsumos((prev) => prev.map((x) => (x.id === id ? (r as Insumo) : x)));
       }
       toast('Estoque atualizado!', 'ok');
-    } catch {
-      toast('Erro', 'err');
+    } catch (e) {
+      toast(mensagemErro(e), 'err');
     }
   }
 
@@ -232,8 +243,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await q.deletePerfume(id);
       setPerfumes((prev) => prev.filter((x) => x.id !== id));
       toast('Removido');
-    } catch {
-      toast('Erro', 'err');
+    } catch (e) {
+      toast(mensagemErro(e), 'err');
     }
   }
 
@@ -260,8 +271,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await q.deleteCliente(id);
       setClientes((prev) => prev.filter((x) => x.id !== id));
       toast('Removido');
-    } catch {
-      toast('Erro', 'err');
+    } catch (e) {
+      toast(mensagemErro(e), 'err');
     }
   }
 
@@ -288,16 +299,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await q.deleteVendedor(id);
       setVendedores((prev) => prev.filter((x) => x.id !== id));
       toast('Removido');
-    } catch {
-      toast('Erro', 'err');
+    } catch (e) {
+      toast(mensagemErro(e), 'err');
     }
   }
 
-  async function saveLancamento(body: { tipo: LancamentoTipo; descricao: string; valor: number; data: string }) {
+  async function saveLancamento(id: number | null, body: { tipo: LancamentoTipo; descricao: string; valor: number; data: string }) {
     try {
-      const r = await q.createLancamento(body);
-      setLancamentos((prev) => [r, ...prev]);
-      toast('Lançamento registrado!', 'ok');
+      const r = id ? await q.updateLancamento(id, body) : await q.createLancamento(body);
+      setLancamentos((prev) => (id ? prev.map((x) => (x.id === id ? r : x)) : [r, ...prev]).sort((a, b) => b.data.localeCompare(a.data)));
+      toast(id ? 'Lançamento atualizado!' : 'Lançamento registrado!', 'ok');
       return true;
     } catch (e) {
       toast('Erro: ' + (e as Error).message, 'err');
@@ -310,62 +321,46 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await q.deleteLancamento(id);
       setLancamentos((prev) => prev.filter((x) => x.id !== id));
       toast('Removido');
-    } catch {
-      toast('Erro', 'err');
+    } catch (e) {
+      toast(mensagemErro(e), 'err');
     }
+  }
+
+  function receitaDoPerfume(perfId: number) {
+    const p = perfumes.find((x) => x.id === perfId);
+    return p ? receitaOf(p) : [];
+  }
+
+  // Venda e estoque são gravados juntos no banco; a tela reflete o que ele devolveu.
+  async function aplicar(op: q.Operacao) {
+    const r = await q.aplicarOperacao(op);
+    const excluidas = new Set(op.excluir ?? []);
+    setVendas((prev) => {
+      const porId = new Map(r.vendas.map((v) => [v.id, v]));
+      const existentes = new Set(prev.map((v) => v.id));
+      const novas = r.vendas.filter((v) => !existentes.has(v.id));
+      return [...novas, ...prev.filter((v) => !excluidas.has(v.id)).map((v) => porId.get(v.id) ?? v)];
+    });
+    const atualizar = <T extends { id: number; estoque: number }>(lista: T[], mudancas: { id: number; estoque: number }[]) =>
+      lista.map((x) => {
+        const m = mudancas.find((y) => y.id === x.id);
+        return m ? { ...x, estoque: m.estoque } : x;
+      });
+    setEssencias((prev) => atualizar(prev, r.essencias));
+    setInsumos((prev) => atualizar(prev, r.insumos));
+    return r;
   }
 
   async function deleteVendaCompra(itens: Venda[]) {
     if (!itens.length) return;
-    const ids = itens.map((v) => v.id);
-    const perfId = itens[0].perf_id;
-    const qty = itens[0].qty;
     try {
-      await q.deleteVendas(ids);
-      setVendas((prev) => prev.filter((v) => !ids.includes(v.id)));
-
-      const p = perfumes.find((x) => x.id === perfId);
-      if (p) {
-        const rec = Array.isArray(p.receita) ? p.receita : JSON.parse((p.receita as unknown as string) || '[]');
-        for (const r of rec) {
-          const itemId = r.itemId ?? r.item_id;
-          const lista = r.tipo === 'essencia' ? essencias : insumos;
-          const it = lista.find((x) => x.id === itemId);
-          if (it) {
-            const ne = it.estoque + r.qtd * qty;
-            await q.patchEstoque(r.tipo === 'essencia' ? 'essencias' : 'insumos', it.id, ne);
-            if (r.tipo === 'essencia') {
-              setEssencias((prev) => prev.map((x) => (x.id === it.id ? { ...x, estoque: ne } : x)));
-            } else {
-              setInsumos((prev) => prev.map((x) => (x.id === it.id ? { ...x, estoque: ne } : x)));
-            }
-          }
-        }
-      }
+      await aplicar({
+        excluir: itens.map((v) => v.id),
+        estoque: deltasDeEstoque([{ receita: receitaDoPerfume(itens[0].perf_id), qty: itens[0].qty, sinal: 1 }]),
+      });
       toast('Venda excluída, estoque devolvido.', 'ok');
     } catch (e) {
       toast('Erro: ' + (e as Error).message, 'err');
-    }
-  }
-
-  async function ajustarEstoquePorReceita(perfId: number, deltaQty: number, sinal: 1 | -1) {
-    if (!deltaQty) return;
-    const p = perfumes.find((x) => x.id === perfId);
-    if (!p) return;
-    const rec = Array.isArray(p.receita) ? p.receita : JSON.parse((p.receita as unknown as string) || '[]');
-    for (const r of rec) {
-      const itemId = r.itemId ?? r.item_id;
-      const lista = r.tipo === 'essencia' ? essencias : insumos;
-      const it = lista.find((x) => x.id === itemId);
-      if (it) {
-        const ne = Math.max(0, it.estoque - sinal * r.qtd * deltaQty);
-        await q.patchEstoque(r.tipo === 'essencia' ? 'essencias' : 'insumos', it.id, ne);
-        if (r.tipo === 'essencia') {
-          setEssencias((prev) => prev.map((x) => (x.id === it.id ? { ...x, estoque: ne } : x)));
-        } else {
-          setInsumos((prev) => prev.map((x) => (x.id === it.id ? { ...x, estoque: ne } : x)));
-        }
-      }
     }
   }
 
@@ -388,53 +383,29 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const oldQty = itens[0].qty;
 
     try {
-      if (perfId !== oldPerfId) {
-        await ajustarEstoquePorReceita(oldPerfId, oldQty, -1);
-        await ajustarEstoquePorReceita(perfId, qty, 1);
-      } else if (qty !== oldQty) {
-        await ajustarEstoquePorReceita(perfId, qty - oldQty, 1);
-      }
-
-      const total = precoUnit * qty;
-      let atualizadas: Venda[];
-      if (itens.length > 1) {
-        const totalCents = Math.round(total * 100);
-        const baseCents = Math.floor(totalCents / itens.length);
-        const remainderCents = totalCents - baseCents * itens.length;
-        const ordenadas = [...itens].sort((a, b) => (a.parcela_num || 0) - (b.parcela_num || 0));
-        atualizadas = await Promise.all(
-          ordenadas.map((v, i) => {
-            const cents = baseCents + (i === 0 ? remainderCents : 0);
-            const valor = cents / 100;
-            return q.updateVenda(v.id, {
-              perf_id: perfId,
-              qty,
-              cliente: cliente || '',
-              cliente_id: clienteId,
-              vendedor: vendedor || null,
-              vendedor_id: vendedorId,
-              receita_valor: valor,
-              lucro_valor: valor,
-            });
-          })
-        );
-      } else {
-        const v = itens[0];
-        const r = await q.updateVenda(v.id, {
+      const valores = redistribuirValores(itens, precoUnit * qty);
+      const atualizar = itens.map((v) => {
+        const valor = valores.get(v.id);
+        return {
+          id: v.id,
           perf_id: perfId,
           qty,
           cliente: cliente || '',
           cliente_id: clienteId,
           vendedor: vendedor || null,
           vendedor_id: vendedorId,
-          venc: venc ?? v.venc,
-          receita_valor: total,
-          lucro_valor: total,
-        });
-        atualizadas = [r];
-      }
-
-      setVendas((prev) => prev.map((x) => atualizadas.find((u) => u.id === x.id) || x));
+          ...(itens.length === 1 && venc !== undefined ? { venc: venc || null } : {}),
+          ...(valor !== undefined ? { receita_valor: valor, lucro_valor: valor } : {}),
+        };
+      });
+      const estoque =
+        perfId !== oldPerfId || qty !== oldQty
+          ? deltasDeEstoque([
+              { receita: receitaDoPerfume(oldPerfId), qty: oldQty, sinal: 1 },
+              { receita: receitaDoPerfume(perfId), qty, sinal: -1 },
+            ])
+          : [];
+      await aplicar({ atualizar, estoque });
       toast('Venda atualizada!', 'ok');
       return true;
     } catch (e) {
@@ -464,76 +435,53 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const rv = (precoUnit ?? p.preco) * qty;
     const numParcelas = tipo === 'prazo' && parcelado && parcelas > 1 ? parcelas : 1;
 
+    const comum = {
+      perf_id: perfId,
+      qty,
+      tipo,
+      cliente: cliente || '',
+      cliente_id: clienteId,
+      vendedor: vendedor || null,
+      vendedor_id: vendedorId ?? null,
+      data: tod(),
+      custo_valor: 0,
+    };
+
     try {
-      let bodies: q.VendaInsert[];
+      let inserir: q.VendaInsert[];
       if (numParcelas > 1) {
-        const totalCents = Math.round(rv * 100);
-        const baseCents = Math.floor(totalCents / numParcelas);
-        const remainderCents = totalCents - baseCents * numParcelas;
         const vencBase = new Date(venc + 'T00:00:00');
-        bodies = Array.from({ length: numParcelas }, (_, i) => {
-          const cents = baseCents + (i === 0 ? remainderCents : 0);
+        inserir = dividirValor(rv, numParcelas).map((valor, i) => {
           const d = new Date(vencBase);
           d.setDate(d.getDate() + 30 * i);
           return {
-            perf_id: perfId,
-            qty,
-            tipo,
-            cliente: cliente || '',
-            cliente_id: clienteId,
-            vendedor: vendedor || null,
-            vendedor_id: vendedorId ?? null,
-            data: tod(),
+            ...comum,
             status: 'pendente',
-            venc: d.toISOString().split('T')[0],
+            venc: dataLocal(d),
             parcela_num: i + 1,
             parcela_total: numParcelas,
-            receita_valor: cents / 100,
-            custo_valor: 0,
-            lucro_valor: cents / 100,
+            receita_valor: valor,
+            lucro_valor: valor,
           };
         });
       } else {
-        bodies = [
+        inserir = [
           {
-            perf_id: perfId,
-            qty,
-            tipo,
-            cliente: cliente || '',
-            cliente_id: clienteId,
-            vendedor: vendedor || null,
-            vendedor_id: vendedorId ?? null,
-            data: tod(),
+            ...comum,
             status: tipo === 'avista' ? 'pago' : 'pendente',
             venc: venc || null,
             parcela_num: null,
             parcela_total: null,
             receita_valor: rv,
-            custo_valor: 0,
             lucro_valor: rv,
           },
         ];
       }
 
-      const vrs = await q.createVendas(bodies);
-      setVendas((prev) => [...vrs, ...prev]);
-
-      const rec = Array.isArray(p.receita) ? p.receita : JSON.parse((p.receita as unknown as string) || '[]');
-      for (const r of rec) {
-        const itemId = r.itemId ?? r.item_id;
-        const lista = r.tipo === 'essencia' ? essencias : insumos;
-        const it = lista.find((x) => x.id === itemId);
-        if (it) {
-          const ne = Math.max(0, it.estoque - r.qtd * qty);
-          await q.patchEstoque(r.tipo === 'essencia' ? 'essencias' : 'insumos', it.id, ne);
-          if (r.tipo === 'essencia') {
-            setEssencias((prev) => prev.map((x) => (x.id === it.id ? { ...x, estoque: ne } : x)));
-          } else {
-            setInsumos((prev) => prev.map((x) => (x.id === it.id ? { ...x, estoque: ne } : x)));
-          }
-        }
-      }
-      toast(tipo === 'avista' ? 'Venda realizada! ✓' : numParcelas > 1 ? `Venda parcelada em ${numParcelas}x registrada!` : 'Venda a prazo registrada!', 'ok');
+      const r = await aplicar({ inserir, estoque: deltasDeEstoque([{ receita: receitaOf(p), qty, sinal: -1 }]) });
+      const msg = rv === 0 && tipo === 'avista' ? 'Presente registrado! ✓' : tipo === 'avista' ? 'Venda realizada! ✓' : numParcelas > 1 ? `Venda parcelada em ${numParcelas}x registrada!` : 'Venda a prazo registrada!';
+      const negativo = [...r.essencias, ...r.insumos].some((x) => x.estoque < 0);
+      toast(negativo ? `${msg} Atenção: há item com estoque negativo.` : msg, 'ok');
       return true;
     } catch (e) {
       toast('Erro: ' + (e as Error).message, 'err');
@@ -551,17 +499,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
     try {
       if (remanescenteCents <= 0) {
         const status: VendaStatus = 'pago';
-        await q.updateVendaStatus(id, status);
-        setVendas((prev) => prev.map((v) => (v.id === id ? { ...v, status } : v)));
+        await aplicar({ atualizar: [{ id, status }] });
         toast('Recebido! Caixa atualizado.', 'ok');
         return true;
       }
 
       const remanescente = remanescenteCents / 100;
       const recebido = recebidoCents / 100;
-      const [updatedPendente, [novoPago]] = await Promise.all([
-        q.updateVenda(id, { receita_valor: remanescente, lucro_valor: remanescente }),
-        q.createVendas([
+      await aplicar({
+        atualizar: [{ id, receita_valor: remanescente, lucro_valor: remanescente }],
+        inserir: [
           {
             perf_id: venda.perf_id,
             qty: venda.qty,
@@ -578,11 +525,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
             receita_valor: recebido,
             custo_valor: 0,
             lucro_valor: recebido,
+            // Mesma data de criação: é o que mantém as duas linhas na mesma compra.
+            created_at: venda.created_at,
           },
-        ]),
-      ]);
-
-      setVendas((prev) => [novoPago, ...prev.map((v) => (v.id === id ? updatedPendente : v))]);
+        ],
+      });
       toast(`Recebido ${fmt(recebido)}! Restam ${fmt(remanescente)} em aberto.`, 'ok');
       return true;
     } catch (e) {

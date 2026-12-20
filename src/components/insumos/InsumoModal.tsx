@@ -45,7 +45,7 @@ export default function InsumoModal({ open, onClose, editing }: InsumoModalProps
 
   async function handleSave() {
     const nomeT = nome.trim();
-    if (!nomeT || est <= 0 || cst <= 0) {
+    if (!nomeT || (est <= 0 && est !== editing?.estoque) || cst <= 0) {
       toast('Preencha todos os campos', 'err');
       return;
     }
@@ -56,7 +56,7 @@ export default function InsumoModal({ open, onClose, editing }: InsumoModalProps
       estoque: est,
       estoque_inicial: editing ? editing.estoque_inicial : est,
       custo: cst,
-      unit: cst / est,
+      unit: est > 0 ? cst / est : (editing?.unit ?? 0),
     });
     setSaving(false);
     if (ok) onClose();

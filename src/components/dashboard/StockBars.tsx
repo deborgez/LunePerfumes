@@ -16,7 +16,7 @@ export default function StockBars({ list, forceTipo, refValue }: { list: StockIt
       {list.map((x, i) => {
         const t = forceTipo || x.tipo;
         const max = refValue || x.estoque_inicial || x.estoque || 1;
-        const pct = Math.min(100, Math.round((x.estoque / max) * 100));
+        const pct = Math.max(0, Math.min(100, Math.round((x.estoque / max) * 100)));
         const col = pct > 50 ? 'var(--green)' : pct > 20 ? 'var(--amber)' : 'var(--red)';
         return (
           <div className="mb-3.5" key={i}>

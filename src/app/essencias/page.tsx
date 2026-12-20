@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { IconFlask, IconPlus, IconEdit, IconTrash, IconRefresh } from '@tabler/icons-react';
 import { useData } from '@/context/DataContext';
+import CampoBusca from '@/components/shared/CampoBusca';
+import { buscar } from '@/lib/relatorio';
 import { Btn, Card, CardHeader, Badge } from '@/components/shared/ui';
 import EssenciaModal from '@/components/essencias/EssenciaModal';
 import ReporModal from '@/components/shared/ReporModal';
@@ -18,6 +20,9 @@ export default function EssenciasPage() {
   const [editing, setEditing] = useState<Essencia | null>(null);
   const [reporOpen, setReporOpen] = useState(false);
   const [reporItem, setReporItem] = useState<Essencia | null>(null);
+
+  const [busca, setBusca] = useState('');
+  const lista = buscar(essenciasOrdenadas, busca, (e) => [e.nome, e.marca, e.inspiracao, e.fornecedor]);
 
   function openNew() {
     setEditing(null);
@@ -49,6 +54,8 @@ export default function EssenciasPage() {
           }
         />
 
+        <CampoBusca value={busca} onChange={setBusca} placeholder="Buscar por nome, marca, inspiração ou fornecedor..." />
+
         {/* Desktop table */}
         <div className="hidden overflow-x-auto rounded-lg border border-[var(--border)] md:block">
           <table className="w-full border-collapse text-[13px]">
@@ -65,15 +72,15 @@ export default function EssenciasPage() {
               </tr>
             </thead>
             <tbody>
-              {!essenciasOrdenadas.length ? (
+              {!lista.length ? (
                 <tr>
                   <td colSpan={8} className="p-8 text-center text-[13px] text-[var(--text-hint)]">
                     <IconFlask size={24} className="mx-auto mb-1.5" />
-                    Nenhuma essência
+                    {busca ? 'Nada encontrado' : 'Nenhuma essência'}
                   </td>
                 </tr>
               ) : (
-                essenciasOrdenadas.map((e) => (
+                lista.map((e) => (
                   <tr key={e.id} className="border-b border-[var(--tbl-border)] last:border-0 hover:bg-[var(--tbl-hover)]">
                     <td className="px-3 py-2.5 text-[var(--text)]">
                       <strong>{e.nome}</strong>
@@ -111,10 +118,10 @@ export default function EssenciasPage() {
 
         {/* Mobile list */}
         <div className="md:hidden">
-          {!essenciasOrdenadas.length ? (
-            <p className="py-5 text-center text-[13px] text-[var(--text-hint)]">Nenhuma essência cadastrada</p>
+          {!lista.length ? (
+            <p className="py-5 text-center text-[13px] text-[var(--text-hint)]">{busca ? 'Nada encontrado' : 'Nenhuma essência cadastrada'}</p>
           ) : (
-            essenciasOrdenadas.map((e) => (
+            lista.map((e) => (
               <div key={e.id} className="mb-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-[var(--shadow)]">
                 <div className="flex items-center justify-between gap-2">
                   <div>

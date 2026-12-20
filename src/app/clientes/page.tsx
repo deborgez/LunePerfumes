@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { IconUsers, IconPlus, IconEdit, IconTrash } from '@tabler/icons-react';
 import { useData } from '@/context/DataContext';
+import CampoBusca from '@/components/shared/CampoBusca';
+import { buscar } from '@/lib/relatorio';
 import { Btn, Card, CardHeader, formatCPF, formatPhoneBR } from '@/components/shared/ui';
 import ClienteModal from '@/components/clientes/ClienteModal';
 import ClienteComprasModal from '@/components/clientes/ClienteComprasModal';
@@ -25,6 +27,9 @@ export default function ClientesPage() {
   const [editing, setEditing] = useState<Cliente | null>(null);
   const [comprasCliente, setComprasCliente] = useState<Cliente | null>(null);
   const stats = statsPorCliente(vendas);
+
+  const [busca, setBusca] = useState('');
+  const lista = buscar(clientes, busca, (c) => [c.nome, c.telefone, c.cpf, c.email, c.instagram]);
 
   function openNew() {
     setEditing(null);
@@ -52,6 +57,8 @@ export default function ClientesPage() {
           }
         />
 
+        <CampoBusca value={busca} onChange={setBusca} placeholder="Buscar por nome, telefone, CPF ou e-mail..." />
+
         {/* Desktop table */}
         <div className="hidden overflow-x-auto rounded-lg border border-[var(--border)] md:block">
           <table className="w-full border-collapse text-[13px]">
@@ -68,15 +75,15 @@ export default function ClientesPage() {
               </tr>
             </thead>
             <tbody>
-              {!clientes.length ? (
+              {!lista.length ? (
                 <tr>
                   <td colSpan={7} className="p-8 text-center text-[13px] text-[var(--text-hint)]">
                     <IconUsers size={24} className="mx-auto mb-1.5" />
-                    Nenhum cliente
+                    {busca ? 'Nada encontrado' : 'Nenhum cliente'}
                   </td>
                 </tr>
               ) : (
-                clientes.map((c) => {
+                lista.map((c) => {
                   const s = stats.get(c.id);
                   return (
                     <tr
@@ -115,10 +122,10 @@ export default function ClientesPage() {
 
         {/* Mobile list */}
         <div className="md:hidden">
-          {!clientes.length ? (
-            <p className="py-5 text-center text-[13px] text-[var(--text-hint)]">Nenhum cliente cadastrado</p>
+          {!lista.length ? (
+            <p className="py-5 text-center text-[13px] text-[var(--text-hint)]">{busca ? 'Nada encontrado' : 'Nenhum cliente cadastrado'}</p>
           ) : (
-            clientes.map((c) => {
+            lista.map((c) => {
               const s = stats.get(c.id);
               return (
                 <div

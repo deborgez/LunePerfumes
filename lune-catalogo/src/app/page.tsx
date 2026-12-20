@@ -19,12 +19,18 @@ async function getPerfumes(): Promise<Perfume[]> {
     return [];
   }
   try {
-    const res = await fetch(`${url}/rest/v1/perfumes?select=id,nome,marca,genero,preco,tipo&order=nome.asc`, {
-      headers: { apikey: key, Authorization: `Bearer ${key}` },
-      next: { revalidate },
-    });
-    if (!res.ok) return [];
-    return res.json();
+    // O Supabase devolve no máximo 1000 linhas por consulta.
+    const todos: Perfume[] = [];
+    for (;;) {
+      const res = await fetch(
+        `${url}/rest/v1/perfumes?select=id,nome,marca,genero,preco,tipo&order=nome.asc,id.asc&limit=1000&offset=${todos.length}`,
+        { headers: { apikey: key, Authorization: `Bearer ${key}` }, next: { revalidate } }
+      );
+      if (!res.ok) return [];
+      const pagina: Perfume[] = await res.json();
+      todos.push(...pagina);
+      if (pagina.length < 1000) return todos;
+    }
   } catch {
     return [];
   }

@@ -56,7 +56,7 @@ export default function EssenciaModal({ open, onClose, editing }: EssenciaModalP
     const marcaT = marca.trim();
     const inspiracaoT = inspiracao.trim();
     const fornT = forn.trim();
-    if (!nomeT || est < 0 || cst < 0) {
+    if (!nomeT || (est < 0 && est !== editing?.estoque) || cst < 0) {
       toast('Preencha o nome da essência', 'err');
       return;
     }
@@ -70,7 +70,7 @@ export default function EssenciaModal({ open, onClose, editing }: EssenciaModalP
       estoque: est,
       estoque_inicial: editing ? editing.estoque_inicial : est,
       custo: cst,
-      unit: est > 0 ? cst / est : 0,
+      unit: est > 0 ? cst / est : (editing?.unit ?? 0),
     });
     setSaving(false);
     if (ok) onClose();

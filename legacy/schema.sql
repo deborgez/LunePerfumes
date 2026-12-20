@@ -1,5 +1,7 @@
 -- Lune Perfumes — schema Supabase
 -- Rode este script inteiro no SQL Editor de um projeto Supabase novo.
+-- ATENÇÃO: as regras abaixo liberam tudo sem login. Depois das migrations, rode
+-- migration_seguranca_1_login.sql e migration_seguranca_2_fechar_acesso.sql.
 
 create table if not exists essencias (
   id bigint generated always as identity primary key,

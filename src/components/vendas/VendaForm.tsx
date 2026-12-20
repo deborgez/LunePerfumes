@@ -16,7 +16,8 @@ export default function VendaForm() {
   const [perfId, setPerfId] = useState<number | ''>(perfumes[0]?.id ?? '');
   const [preco, setPreco] = useState(0);
   const [qty, setQty] = useState('1');
-  const [tipo, setTipo] = useState<'avista' | 'prazo'>('avista');
+  const [tipo, setTipo] = useState<'avista' | 'prazo' | 'presente'>('avista');
+  const presente = tipo === 'presente';
   const [clienteId, setClienteId] = useState<number | ''>('');
   const [vendedorId, setVendedorId] = useState<number | ''>('');
   const [venc, setVenc] = useState('');
@@ -48,7 +49,7 @@ export default function VendaForm() {
       })
       .filter((x): x is { nome: string; qtd: string } => x !== null);
     custo *= qtyN;
-    const receita = preco * qtyN;
+    const receita = presente ? 0 : preco * qtyN;
     const lucro = receita - custo;
     const margem = receita > 0 ? Math.round((lucro / receita) * 100) : 0;
     resumo = { itens, receita, custo, lucro, margem };
@@ -73,7 +74,7 @@ export default function VendaForm() {
     const ok = await vender({
       perfId: currentPerfId,
       qty: qtyN,
-      tipo,
+      tipo: presente ? 'avista' : tipo,
       cliente: cli?.nome || '',
       clienteId: clienteId || null,
       vendedor: vdr?.nome || '',
@@ -81,7 +82,7 @@ export default function VendaForm() {
       venc,
       parcelado,
       parcelas: parcelasN,
-      precoUnit: preco,
+      precoUnit: presente ? 0 : preco,
     });
     setSaving(false);
     if (ok) {
@@ -91,6 +92,8 @@ export default function VendaForm() {
       setVenc('');
       setParcelado(false);
       setParcelas('2');
+      // Para a próxima venda não sair zerada sem querer.
+      if (presente) setTipo('avista');
     }
   }
 
@@ -119,12 +122,17 @@ export default function VendaForm() {
           <Input type="number" min={1} inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
         </FormGroup>
         <FormGroup label="Valor unitário">
-          <MaskedDecimalInput value={preco} onChange={setPreco} placeholder="0,00" />
+          {presente ? (
+            <Input value="0,00" disabled aria-label="Valor unitário" />
+          ) : (
+            <MaskedDecimalInput value={preco} onChange={setPreco} placeholder="0,00" />
+          )}
         </FormGroup>
         <FormGroup label="Modalidade">
-          <Select value={tipo} onChange={(e) => setTipo(e.target.value as 'avista' | 'prazo')}>
+          <Select value={tipo} onChange={(e) => setTipo(e.target.value as 'avista' | 'prazo' | 'presente')}>
             <option value="avista">À vista</option>
             <option value="prazo">A prazo</option>
+            <option value="presente">Presente</option>
           </Select>
         </FormGroup>
       </div>

@@ -1,16 +1,24 @@
 'use client';
 
 import { useState } from 'react';
-import { IconHistory, IconCash, IconMinus, IconTrendingUp, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconHistory, IconCash, IconMinus, IconTrendingUp, IconPlus, IconTrash, IconDownload, IconEdit } from '@tabler/icons-react';
 import { useData } from '@/context/DataContext';
 import { StatCard, Card, CardHeader, Badge, Select, Btn } from '@/components/shared/ui';
 import LancamentoModal from '@/components/caixa/LancamentoModal';
-import { fd, fmt } from '@/lib/format';
+import { fd, fmt, tod } from '@/lib/format';
+import { ehPresente } from '@/lib/vendasGrouping';
+import { mesesComMovimento, paraCsv } from '@/lib/relatorio';
+import type { Lancamento } from '@/lib/types';
 
 type Filtro = 'todos' | 'avista' | 'prazo' | 'pago' | 'pendente';
 
 export default function CaixaPage() {
-  const { vendas, perfumes, lancamentos, deleteLancamento } = useData();
+  const { vendas: todasVendas, perfumes, lancamentos: todosLancamentos, deleteLancamento } = useData();
+  const [mes, setMes] = useState('');
+  const [editando, setEditando] = useState<Lancamento | null>(null);
+  const vendas = mes ? todasVendas.filter((v) => v.data?.startsWith(mes)) : todasVendas;
+  const lancamentos = mes ? todosLancamentos.filter((l) => l.data?.startsWith(mes)) : todosLancamentos;
+  const nomeMes = (m: string) => `${m.slice(5)}/${m.slice(0, 4)}`;
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [lancamentoModalOpen, setLancamentoModalOpen] = useState(false);
 
@@ -47,10 +55,65 @@ export default function CaixaPage() {
     return true;
   });
 
+  function exportar() {
+    const linhas: (string | number)[][] = [
+      ['Data', 'Tipo', 'Cliente / descrição', 'Perfume', 'Qtd', 'Parcela', 'Vencimento', 'Valor', 'Situação', 'Vendedor'],
+      ...lista.map((v) => [
+        fd(v.data),
+        ehPresente(v) ? 'Presente' : v.tipo === 'avista' ? 'Venda à vista' : 'Venda a prazo',
+        v.cliente || '',
+        perfumes.find((p) => p.id === v.perf_id)?.nome || '',
+        v.qty,
+        v.parcela_num ? `${v.parcela_num} de ${v.parcela_total}` : '',
+        v.venc ? fd(v.venc) : '',
+        v.receita_valor,
+        v.status === 'pago' ? 'Recebido' : 'Em aberto',
+        v.vendedor || '',
+      ]),
+      // Lançamentos entram só sem filtro de situação ou modalidade.
+      ...(filtro === 'todos' ? lancamentos : []).map((l) => [
+        fd(l.data),
+        l.tipo === 'entrada' ? 'Entrada' : 'Despesa',
+        l.descricao || '',
+        '',
+        '',
+        '',
+        '',
+        l.tipo === 'entrada' ? l.valor : -l.valor,
+        '',
+        '',
+      ]),
+    ];
+    const url = URL.createObjectURL(new Blob([paraCsv(linhas)], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `lune-caixa-${mes || 'ate-' + tod()}${filtro === 'todos' ? '' : '-' + filtro}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <Select aria-label="Período" value={mes} onChange={(e) => setMes(e.target.value)} className="!py-[7px] !pr-8 !text-xs">
+          <option value="">Todo o período</option>
+          {mesesComMovimento(todasVendas, todosLancamentos).map((m) => (
+            <option key={m} value={m}>
+              {nomeMes(m)}
+            </option>
+          ))}
+        </Select>
+        <Btn size="sm" onClick={exportar}>
+          <IconDownload size={16} /> Exportar planilha
+        </Btn>
+      </div>
+      {mes && (
+        <p className="mb-2.5 text-[11px] text-[var(--text-hint)]">
+          Mostrando {nomeMes(mes)}. As vendas entram no mês em que foram registradas, mesmo que a parcela tenha sido paga depois.
+        </p>
+      )}
       <div className="mb-3.5 grid grid-cols-2 gap-3 md:grid-cols-3">
-        <StatCard label="Total em caixa" value={fmt(cx)} icon={<IconCash size={14} />} sub="vendas pagas + lançamentos" color="green" />
+        <StatCard label={mes ? 'Saldo do período' : 'Total em caixa'} value={fmt(cx)} icon={<IconCash size={14} />} sub="vendas pagas + lançamentos" color="green" />
         <StatCard label="Custo acumulado" value={fmt(cu)} icon={<IconMinus size={14} />} sub="insumos consumidos" color="red" />
         <StatCard label="Lucro líquido" value={fmt(lu)} icon={<IconTrendingUp size={14} />} sub="receita − custo − despesas" color="purple" />
       </div>
@@ -60,7 +123,7 @@ export default function CaixaPage() {
           title="Lançamentos"
           icon={<IconCash size={17} />}
           action={
-            <Btn variant="primary" size="sm" onClick={() => setLancamentoModalOpen(true)}>
+            <Btn variant="primary" size="sm" onClick={() => { setEditando(null); setLancamentoModalOpen(true); }}>
               <IconPlus size={16} /> Novo
             </Btn>
           }
@@ -94,6 +157,9 @@ export default function CaixaPage() {
                       {l.tipo === 'entrada' ? '+' : '−'} {fmt(l.valor)}
                     </td>
                     <td className="px-3 py-2.5">
+                      <Btn size="xs" className="mr-1.5" aria-label="Editar lançamento" onClick={() => { setEditando(l); setLancamentoModalOpen(true); }}>
+                        <IconEdit size={14} />
+                      </Btn>
                       <Btn size="xs" variant="danger" onClick={() => handleDeleteLancamento(l.id)}>
                         <IconTrash size={14} />
                       </Btn>
@@ -157,7 +223,7 @@ export default function CaixaPage() {
                       </td>
                       <td className="px-3 py-2.5 text-[var(--text)]">{v.qty}</td>
                       <td className="px-3 py-2.5">
-                        <Badge color={v.tipo === 'avista' ? 'green' : 'amber'}>{v.tipo === 'avista' ? 'À vista' : 'A prazo'}</Badge>
+                        <Badge color={ehPresente(v) ? 'purple' : v.tipo === 'avista' ? 'green' : 'amber'}>{ehPresente(v) ? 'Presente' : v.tipo === 'avista' ? 'À vista' : 'A prazo'}</Badge>
                       </td>
                       <td className="px-3 py-2.5 text-[var(--text)]">{v.cliente || '—'}</td>
                       <td className="px-3 py-2.5 text-[var(--text)]">{fmt(v.receita_valor)}</td>
@@ -220,7 +286,7 @@ export default function CaixaPage() {
                     <div>
                       <div className="text-[11px] text-[var(--text-hint)]">Tipo</div>
                       <div className="mt-[1px]">
-                        <Badge color={v.tipo === 'avista' ? 'green' : 'amber'}>{v.tipo === 'avista' ? 'À vista' : 'A prazo'}</Badge>
+                        <Badge color={ehPresente(v) ? 'purple' : v.tipo === 'avista' ? 'green' : 'amber'}>{ehPresente(v) ? 'Presente' : v.tipo === 'avista' ? 'À vista' : 'A prazo'}</Badge>
                       </div>
                     </div>
                   </div>
@@ -231,7 +297,7 @@ export default function CaixaPage() {
         </div>
       </Card>
 
-      <LancamentoModal open={lancamentoModalOpen} onClose={() => setLancamentoModalOpen(false)} />
+      <LancamentoModal open={lancamentoModalOpen} onClose={() => setLancamentoModalOpen(false)} editing={editando} />
     </div>
   );
 }
