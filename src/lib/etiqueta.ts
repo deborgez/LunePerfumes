@@ -157,7 +157,7 @@ function desenharLogoVertical(ctx: CanvasRenderingContext2D, bg: HTMLImageElemen
   }
 }
 
-export async function gerarEtiquetaPng(clienteNome: string, perfumeNome: string, modelo: ModeloEtiqueta = 'horizontal'): Promise<Blob> {
+export async function gerarEtiquetaPng(clienteNome: string, perfumeNome: string, modelo: ModeloEtiqueta = 'horizontal', original = false): Promise<Blob> {
   const [, bg] = await Promise.all([garantirFonteCarregada(), carregarImagemFundo()]);
 
   const w = MM_TO_PX(LARGURA_MM);
@@ -196,7 +196,8 @@ export async function gerarEtiquetaPng(clienteNome: string, perfumeNome: string,
   const y1 = h * 0.255;
   const y2 = h * 0.395;
   const y3 = h * 0.605;
-  const y4 = h * 0.745;
+  // Original: sem a linha "inspirada em"; o nome do perfume sobe para o lugar dela.
+  const y4 = original ? h * 0.65 : h * 0.745;
 
   ctx.font = `italic 300 ${f1}px ${FONTE_FALLBACK}`;
   ctx.fillText(linha1, padEsq, y1, larguraTexto);
@@ -204,8 +205,10 @@ export async function gerarEtiquetaPng(clienteNome: string, perfumeNome: string,
   ctx.font = `700 ${f2}px ${FONTE_FALLBACK}`;
   ctx.fillText(linha2, padEsq, y2, larguraTexto);
 
-  ctx.font = `italic 300 ${f3}px ${FONTE_FALLBACK}`;
-  ctx.fillText(linha3, padEsq, y3, larguraTexto);
+  if (!original) {
+    ctx.font = `italic 300 ${f3}px ${FONTE_FALLBACK}`;
+    ctx.fillText(linha3, padEsq, y3, larguraTexto);
+  }
 
   ctx.font = `700 ${f4}px ${FONTE_FALLBACK}`;
   ctx.fillText(linha4, padEsq, y4, larguraTexto);
@@ -218,8 +221,8 @@ export async function gerarEtiquetaPng(clienteNome: string, perfumeNome: string,
   });
 }
 
-export async function baixarEtiqueta(clienteNome: string, perfumeNome: string, modelo: ModeloEtiqueta = 'horizontal'): Promise<void> {
-  const blob = await gerarEtiquetaPng(clienteNome, perfumeNome, modelo);
+export async function baixarEtiqueta(clienteNome: string, perfumeNome: string, modelo: ModeloEtiqueta = 'horizontal', original = false): Promise<void> {
+  const blob = await gerarEtiquetaPng(clienteNome, perfumeNome, modelo, original);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

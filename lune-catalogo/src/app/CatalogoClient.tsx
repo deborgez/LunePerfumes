@@ -157,13 +157,22 @@ export default function CatalogoClient({ perfumes: todos }: { perfumes: Perfume[
                                 {p.nome}
                               </span>
                               <span className="item-meta">
-                                {SUFIXO_25.test(p.nome) ? '25ml' : p.preco25 ? '100ml · 25ml' : '100ml'}
-                                {p.tipo ? ` · ${p.tipo}` : ''}
+                                {p.preco25 != null ? p.tipo || '\u00a0' : `${SUFIXO_25.test(p.nome) ? '25ml' : '100ml'}${p.tipo ? ` · ${p.tipo}` : ''}`}
                               </span>
                             </span>
                             <span className="item-price">
-                              R$ {fmtPreco(p.preco)}
-                              {p.preco25 != null && <span className="item-price-25">25ml R$ {fmtPreco(p.preco25)}</span>}
+                              {p.preco25 != null ? (
+                                <>
+                                  <span className="item-price-linha">
+                                    <span className="item-price-ml">100ml</span> R$ {fmtPreco(p.preco)}
+                                  </span>
+                                  <span className="item-price-linha">
+                                    <span className="item-price-ml">25ml</span> R$ {fmtPreco(p.preco25)}
+                                  </span>
+                                </>
+                              ) : (
+                                <>R$ {fmtPreco(p.preco)}</>
+                              )}
                             </span>
                           </li>
                         ))}

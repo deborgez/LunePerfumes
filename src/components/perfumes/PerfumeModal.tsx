@@ -5,7 +5,7 @@ import Modal from '@/components/shared/Modal';
 import { Btn, FormGroup, Input, MaskedDecimalInput, Select } from '@/components/shared/ui';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { fmt } from '@/lib/format';
-import { allItems, buildDefaultReceita, gi } from '@/lib/business';
+import { allItems, buildDefaultReceita, ehOriginal, FORNECEDOR_ORIGINAL, gi } from '@/lib/business';
 import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
 import type { Genero, Perfume, ReceitaItem } from '@/lib/types';
@@ -17,7 +17,7 @@ interface PerfumeModalProps {
 }
 
 export default function PerfumeModal({ open, onClose, editing }: PerfumeModalProps) {
-  const { essencias, insumos, savePerfume } = useData();
+  const { essencias, insumos, perfumes, savePerfume } = useData();
   const toast = useToast();
   const [nome, setNome] = useState('');
   const [marca, setMarca] = useState('');
@@ -154,7 +154,15 @@ export default function PerfumeModal({ open, onClose, editing }: PerfumeModalPro
       </div>
       <div className="mb-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
         <FormGroup label="Fornecedor (opcional)">
-          <Input placeholder="Ex: Big Essências" value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} />
+          <Input list="fornecedores-perfume" placeholder="Ex: Big Essências" value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} />
+          <datalist id="fornecedores-perfume">
+            {[...new Set([FORNECEDOR_ORIGINAL, ...essencias.map((e) => e.fornecedor || ''), ...perfumes.map((p) => p.fornecedor || '')].filter(Boolean))].map((f) => (
+              <option key={f} value={f} />
+            ))}
+          </datalist>
+          {ehOriginal(fornecedor) && (
+            <p className="mt-1 text-[11px] text-[var(--text-hint)]">Perfume original: a etiqueta sai sem &quot;Fragrância inspirada em&quot;.</p>
+          )}
         </FormGroup>
       </div>
 

@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { IconCash, IconChevronDown, IconChevronUp, IconEdit, IconTag, IconTrash } from '@tabler/icons-react';
 import { Badge, Btn } from '@/components/shared/ui';
 import { useToast } from '@/context/ToastContext';
+import { useData } from '@/context/DataContext';
+import { ehOriginal } from '@/lib/business';
 import { baixarEtiqueta, type ModeloEtiqueta } from '@/lib/etiqueta';
 import { fd, fmt, tod } from '@/lib/format';
 import type { Compra } from '@/lib/vendasGrouping';
@@ -26,6 +28,7 @@ export default function ComprasList({
   onExcluir: (itens: Venda[]) => void;
 }) {
   const toast = useToast();
+  const { perfumes } = useData();
   const [aberta, setAberta] = useState<string | null>(null);
   const [editando, setEditando] = useState<Venda[] | null>(null);
   const hoje = tod();
@@ -33,7 +36,8 @@ export default function ComprasList({
   async function handleEtiqueta(c: Compra, modelo: ModeloEtiqueta) {
     try {
       // A etiqueta leva o nome de quem recebe; sem recebedor, o do comprador.
-      await baixarEtiqueta(c.recebedor || c.clienteNome, c.perfumeNome, modelo);
+      const original = ehOriginal(perfumes.find((p) => p.id === c.perfId)?.fornecedor);
+      await baixarEtiqueta(c.recebedor || c.clienteNome, c.perfumeNome, modelo, original);
     } catch {
       toast('Falha ao gerar a etiqueta', 'err');
     }

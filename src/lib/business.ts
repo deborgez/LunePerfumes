@@ -2,6 +2,11 @@ import type { AllItem, Essencia, Insumo, ItemTipo, Perfume, ReceitaItem } from '
 
 // Referência fixa de estoque "cheio" para essências, usada para sinalizar
 // e priorizar itens com pouco estoque (independente do estoque_inicial de cada uma).
+// Perfume original da marca (não é inspirado): a etiqueta sai sem "Fragrância inspirada em".
+export const FORNECEDOR_ORIGINAL = 'Lune Perfumes';
+export const ehOriginal = (fornecedor?: string | null) =>
+  (fornecedor ?? '').trim().toLowerCase() === FORNECEDOR_ORIGINAL.toLowerCase();
+
 export const ESSENCIA_ESTOQUE_REF = 500;
 
 // Abaixo disto o item aparece no aviso de estoque baixo.
