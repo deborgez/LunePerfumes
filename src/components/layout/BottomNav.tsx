@@ -8,7 +8,7 @@ export default function BottomNav() {
   const pathname = usePathname();
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-[800] flex border-t border-[var(--nav-border)] bg-[var(--nav-bg)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-[800] flex overflow-x-auto border-t border-[var(--nav-border)] bg-[var(--nav-bg)] md:hidden"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       {NAV_ITEMS.map((item) => {
@@ -18,7 +18,8 @@ export default function BottomNav() {
           <Link
             key={item.href}
             href={item.href}
-            className={`flex flex-1 flex-col items-center justify-center gap-[3px] px-1 pb-1.5 pt-2 text-[10px] font-medium ${
+            {...(item.href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}
+            className={`flex shrink-0 grow flex-col items-center justify-center gap-[3px] px-2 pb-1.5 pt-2 text-[10px] font-medium ${
               active ? 'text-[var(--brand)]' : 'text-[var(--text-hint)]'
             }`}
           >

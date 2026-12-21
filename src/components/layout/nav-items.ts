@@ -7,6 +7,7 @@ import {
   IconUserStar,
   IconShoppingCart,
   IconCash,
+  IconBook,
 } from '@tabler/icons-react';
 
 export const NAV_ITEMS = [
@@ -18,6 +19,8 @@ export const NAV_ITEMS = [
   { href: '/vendedores', label: 'Vendedores', mobileLabel: 'Vendedores', icon: IconUserStar },
   { href: '/vendas', label: 'Vendas', mobileLabel: 'Vendas', icon: IconShoppingCart },
   { href: '/caixa', label: 'Caixa', mobileLabel: 'Caixa', icon: IconCash },
+  // Site separado (lune-catalogo); abre em outra aba.
+  { href: 'https://catalogoluneperfumes.vercel.app/', label: 'Catálogo', mobileLabel: 'Catálogo', icon: IconBook },
 ] as const;
 
 export const PAGE_TITLES: Record<string, string> = {

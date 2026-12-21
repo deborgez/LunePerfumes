@@ -34,6 +34,7 @@ export default function Sidebar() {
             <Link
               key={item.href}
               href={item.href}
+              {...(item.href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}
               className={`mx-2 my-[1px] flex select-none items-center gap-[9px] rounded-lg px-3.5 py-2.5 text-[13px] transition-colors ${
                 active
                   ? 'bg-[var(--brand-light)] font-medium text-[var(--brand-dark)]'
