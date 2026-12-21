@@ -77,6 +77,7 @@ export interface Venda {
   cliente_id: number | null;
   vendedor: string | null;
   vendedor_id: number | null;
+  recebedor?: string | null;
   data: string;
   status: VendaStatus;
   venc: string | null;

@@ -66,7 +66,98 @@ function ajustarFonte(ctx: CanvasRenderingContext2D, texto: string, larguraMax: 
   return tamanho;
 }
 
-export async function gerarEtiquetaPng(clienteNome: string, perfumeNome: string): Promise<Blob> {
+export type ModeloEtiqueta = 'horizontal' | 'vertical';
+
+interface Faixa {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+// Localiza no PNG de fundo as duas linhas do logo ("LU" em cima, "NE" embaixo).
+function localizarLogo(bg: HTMLImageElement): { lu: Faixa; ne: Faixa } | null {
+  const c = document.createElement('canvas');
+  c.width = bg.width;
+  c.height = bg.height;
+  const cx = c.getContext('2d', { willReadFrequently: true })!;
+  cx.drawImage(bg, 0, 0);
+  const { data } = cx.getImageData(0, 0, c.width, c.height);
+  const tinta = (x: number, y: number) => {
+    const i = (y * c.width + x) * 4;
+    return data[i + 3] > 40 && (data[i] + data[i + 1] + data[i + 2]) / 3 < 170;
+  };
+  const linhas: boolean[] = [];
+  for (let y = 0; y < c.height; y++) {
+    let ink = false;
+    for (let x = 0; x < c.width && !ink; x++) ink = tinta(x, y);
+    linhas.push(ink);
+  }
+  const primeira = linhas.indexOf(true);
+  const ultima = linhas.lastIndexOf(true);
+  if (primeira < 0) return null;
+  // Maior intervalo sem tinta entre as duas linhas de letras.
+  let melhor = { ini: 0, tam: 0 };
+  for (let y = primeira; y <= ultima; ) {
+    if (linhas[y]) {
+      y++;
+      continue;
+    }
+    const ini = y;
+    while (y <= ultima && !linhas[y]) y++;
+    if (y - ini > melhor.tam) melhor = { ini, tam: y - ini };
+  }
+  if (!melhor.tam) return null;
+  const faixa = (y0: number, y1: number): Faixa => {
+    let x0 = c.width,
+      x1 = -1;
+    for (let y = y0; y <= y1; y++)
+      for (let x = 0; x < c.width; x++)
+        if (tinta(x, y)) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+        }
+    return { x0, x1: x1 + 1, y0, y1: y1 + 1 };
+  };
+  return { lu: faixa(primeira, melhor.ini - 1), ne: faixa(melhor.ini + melhor.tam, ultima) };
+}
+
+// Modelo 2: "LU" e "NE" giram 90° no sentido horário e ficam um embaixo do outro,
+// de modo que LUNE se lê na vertical, de cima para baixo.
+function desenharLogoVertical(ctx: CanvasRenderingContext2D, bg: HTMLImageElement, w: number, h: number) {
+  const logo = localizarLogo(bg);
+  if (!logo) return;
+  const { lu, ne } = logo;
+  const sx = w / bg.width;
+  const sy = h / bg.height;
+  const xMin = Math.min(lu.x0, ne.x0);
+  const xMax = Math.max(lu.x1, ne.x1);
+
+  // Apaga o logo original (o fundo é esticado até o tamanho da etiqueta).
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(xMin * sx - 4, lu.y0 * sy - 4, (xMax - xMin) * sx + 8, (ne.y1 - lu.y0) * sy + 8);
+
+  const alturaLinha = Math.max(lu.y1 - lu.y0, ne.y1 - ne.y0);
+  const espaco = alturaLinha * 0.35 * sx;
+  const comprimento = (f: Faixa) => (f.x1 - f.x0) * sx;
+  const total = comprimento(lu) + espaco + comprimento(ne);
+  const k = Math.min(1, (h * 0.8) / total);
+  const centroX = ((xMin + xMax) / 2) * sx;
+
+  let topo = (h - total * k) / 2;
+  for (const f of [lu, ne]) {
+    const larg = (f.x1 - f.x0) * sx * k;
+    const alt = (f.y1 - f.y0) * sx * k;
+    ctx.save();
+    ctx.translate(centroX, topo + larg / 2);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(bg, f.x0, f.y0, f.x1 - f.x0, f.y1 - f.y0, -larg / 2, -alt / 2, larg, alt);
+    ctx.restore();
+    topo += larg + espaco * k;
+  }
+}
+
+export async function gerarEtiquetaPng(clienteNome: string, perfumeNome: string, modelo: ModeloEtiqueta = 'horizontal'): Promise<Blob> {
   const [, bg] = await Promise.all([garantirFonteCarregada(), carregarImagemFundo()]);
 
   const w = MM_TO_PX(LARGURA_MM);
@@ -78,7 +169,10 @@ export async function gerarEtiquetaPng(clienteNome: string, perfumeNome: string)
 
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, w, h);
-  if (bg) ctx.drawImage(bg, 0, 0, w, h);
+  if (bg) {
+    ctx.drawImage(bg, 0, 0, w, h);
+    if (modelo === 'vertical') desenharLogoVertical(ctx, bg, w, h);
+  }
   ctx.fillStyle = '#000000';
   ctx.textBaseline = 'middle';
 
@@ -124,12 +218,12 @@ export async function gerarEtiquetaPng(clienteNome: string, perfumeNome: string)
   });
 }
 
-export async function baixarEtiqueta(clienteNome: string, perfumeNome: string): Promise<void> {
-  const blob = await gerarEtiquetaPng(clienteNome, perfumeNome);
+export async function baixarEtiqueta(clienteNome: string, perfumeNome: string, modelo: ModeloEtiqueta = 'horizontal'): Promise<void> {
+  const blob = await gerarEtiquetaPng(clienteNome, perfumeNome, modelo);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  const nomeArquivo = `etiqueta-${perfumeNome}-${clienteNome || 'cliente'}`
+  const nomeArquivo = `etiqueta-${modelo}-${perfumeNome}-${clienteNome || 'cliente'}`
     .toLowerCase()
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')

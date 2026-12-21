@@ -16,10 +16,11 @@ export default function RelatorioVendas({ vendas: todas, perfumes }: { vendas: V
 
   function exportar() {
     const linhas: (string | number)[][] = [
-      ['Data', 'Cliente', 'Perfume', 'Qtd', 'Modalidade', 'Parcela', 'Vencimento', 'Valor', 'Situação', 'Vendedor'],
+      ['Data', 'Comprador', 'Recebedor', 'Perfume', 'Qtd', 'Modalidade', 'Parcela', 'Vencimento', 'Valor', 'Situação', 'Vendedor'],
       ...vendas.map((v) => [
         fd(v.data),
         v.cliente || '',
+        v.recebedor || '',
         perfumes.find((p) => p.id === v.perf_id)?.nome || '',
         v.qty,
         ehPresente(v) ? 'Presente' : v.tipo === 'avista' ? 'À vista' : 'A prazo',

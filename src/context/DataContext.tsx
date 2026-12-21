@@ -69,6 +69,7 @@ interface DataContextValue {
       clienteId: number | null;
       vendedor: string;
       vendedorId: number | null;
+      recebedor?: string;
       venc?: string;
     }
   ) => Promise<boolean>;
@@ -81,6 +82,7 @@ interface DataContextValue {
     clienteId: number | null;
     vendedor?: string;
     vendedorId?: number | null;
+    recebedor?: string;
     venc: string;
     parcelado: boolean;
     parcelas: number;
@@ -374,11 +376,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       clienteId: number | null;
       vendedor: string;
       vendedorId: number | null;
+      recebedor?: string;
       venc?: string;
     }
   ) {
     if (!itens.length) return false;
-    const { perfId, qty, precoUnit, cliente, clienteId, vendedor, vendedorId, venc } = updates;
+    const { perfId, qty, precoUnit, cliente, clienteId, vendedor, vendedorId, recebedor, venc } = updates;
     const oldPerfId = itens[0].perf_id;
     const oldQty = itens[0].qty;
 
@@ -394,6 +397,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           cliente_id: clienteId,
           vendedor: vendedor || null,
           vendedor_id: vendedorId,
+          recebedor: recebedor?.trim() || null,
           ...(itens.length === 1 && venc !== undefined ? { venc: venc || null } : {}),
           ...(valor !== undefined ? { receita_valor: valor, lucro_valor: valor } : {}),
         };
@@ -422,12 +426,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     clienteId: number | null;
     vendedor?: string;
     vendedorId?: number | null;
+    recebedor?: string;
     venc: string;
     parcelado: boolean;
     parcelas: number;
     precoUnit?: number;
   }) {
-    const { perfId, qty, tipo, cliente, clienteId, vendedor, vendedorId, venc, parcelado, parcelas, precoUnit } = params;
+    const { perfId, qty, tipo, cliente, clienteId, vendedor, vendedorId, recebedor, venc, parcelado, parcelas, precoUnit } = params;
     const p = perfumes.find((x) => x.id === perfId);
     if (!p) return false;
     // O custo da receita não é mais deduzido automaticamente na venda — o valor
@@ -443,6 +448,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       cliente_id: clienteId,
       vendedor: vendedor || null,
       vendedor_id: vendedorId ?? null,
+      ...(recebedor?.trim() ? { recebedor: recebedor.trim() } : {}),
       data: tod(),
       custo_valor: 0,
     };
@@ -517,6 +523,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
             cliente_id: venda.cliente_id,
             vendedor: venda.vendedor || null,
             vendedor_id: venda.vendedor_id,
+            ...(venda.recebedor ? { recebedor: venda.recebedor } : {}),
             data: tod(),
             status: 'pago',
             venc: venda.venc,

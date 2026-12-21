@@ -37,7 +37,7 @@ export default function VendasPage() {
   const filtradas = buscar(
     compras.filter((c) => c.situacao === aba && (!mes || c.data.startsWith(mes))),
     busca,
-    (c) => [c.clienteNome, c.perfumeNome, c.vendedor]
+    (c) => [c.clienteNome, c.perfumeNome, c.vendedor, c.recebedor]
   ).sort((a, b) =>
     // A receber: a mais atrasada primeiro. Demais: a mais recente primeiro.
     aba === 'receber' ? (a.proximoVenc || '9999').localeCompare(b.proximoVenc || '9999') : b.data.localeCompare(a.data)

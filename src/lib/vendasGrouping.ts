@@ -154,6 +154,7 @@ export interface Compra {
   perfumeNome: string;
   qty: number;
   vendedor: string | null;
+  recebedor: string | null;
   tipo: Venda['tipo'];
   data: string;
   itens: Venda[];
@@ -185,6 +186,7 @@ export function listarCompras(vendas: Venda[], perfumes: Perfume[]): Compra[] {
       perfumeNome: perfumes.find((p) => p.id === v.perf_id)?.nome ?? '—',
       qty: v.qty,
       vendedor: v.vendedor,
+      recebedor: v.recebedor?.trim() || null,
       tipo: v.tipo,
       // O recebimento parcial tem data própria; a da compra é a mais antiga.
       data: itens.map((x) => x.data).sort()[0],

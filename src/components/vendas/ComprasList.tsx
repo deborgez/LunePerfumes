@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { IconCash, IconChevronDown, IconChevronUp, IconEdit, IconTag, IconTrash } from '@tabler/icons-react';
 import { Badge, Btn } from '@/components/shared/ui';
 import { useToast } from '@/context/ToastContext';
-import { baixarEtiqueta } from '@/lib/etiqueta';
+import { baixarEtiqueta, type ModeloEtiqueta } from '@/lib/etiqueta';
 import { fd, fmt, tod } from '@/lib/format';
 import type { Compra } from '@/lib/vendasGrouping';
 import type { Venda } from '@/lib/types';
@@ -30,9 +30,10 @@ export default function ComprasList({
   const [editando, setEditando] = useState<Venda[] | null>(null);
   const hoje = tod();
 
-  async function handleEtiqueta(c: Compra) {
+  async function handleEtiqueta(c: Compra, modelo: ModeloEtiqueta) {
     try {
-      await baixarEtiqueta(c.clienteNome, c.perfumeNome);
+      // A etiqueta leva o nome de quem recebe; sem recebedor, o do comprador.
+      await baixarEtiqueta(c.recebedor || c.clienteNome, c.perfumeNome, modelo);
     } catch {
       toast('Falha ao gerar a etiqueta', 'err');
     }
@@ -88,6 +89,11 @@ export default function ComprasList({
                   Vendida em {fd(c.data)}
                   {c.vendedor ? ` por ${c.vendedor}` : ''} · total {fmt(c.total)}
                 </div>
+                {c.recebedor && (
+                  <div className="mb-2 text-[12px] text-[var(--text-muted)]">
+                    Comprador: <b>{c.clienteNome}</b> · Recebedor (nome na etiqueta): <b>{c.recebedor}</b>
+                  </div>
+                )}
                 {c.itens.map((v) => (
                   <div key={v.id} className="flex items-center gap-2.5 py-1">
                     <div className="flex-1 text-[12px] text-[var(--text-muted)]">
@@ -108,8 +114,11 @@ export default function ComprasList({
                   <Btn size="xs" onClick={() => setEditando(c.itens)}>
                     <IconEdit size={14} /> Editar
                   </Btn>
-                  <Btn size="xs" onClick={() => handleEtiqueta(c)}>
-                    <IconTag size={14} /> Etiqueta
+                  <Btn size="xs" onClick={() => handleEtiqueta(c, 'horizontal')}>
+                    <IconTag size={14} /> Etiqueta horizontal
+                  </Btn>
+                  <Btn size="xs" onClick={() => handleEtiqueta(c, 'vertical')}>
+                    <IconTag size={14} /> Etiqueta vertical
                   </Btn>
                   <Btn size="xs" variant="danger" onClick={() => handleExcluir(c)}>
                     <IconTrash size={14} /> Excluir

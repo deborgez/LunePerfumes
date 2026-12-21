@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { IconCheck, IconShoppingCart } from '@tabler/icons-react';
 import { Btn, Card, CardHeader, FormGroup, Input, MaskedDecimalInput, Select } from '@/components/shared/ui';
 import SearchSelect from '@/components/shared/SearchSelect';
+import RecebedorField from './RecebedorField';
 import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
 import { gi, receitaOf } from '@/lib/business';
@@ -20,6 +21,8 @@ export default function VendaForm() {
   const presente = tipo === 'presente';
   const [clienteId, setClienteId] = useState<number | ''>('');
   const [vendedorId, setVendedorId] = useState<number | ''>('');
+  const [recDiferente, setRecDiferente] = useState(false);
+  const [recebedor, setRecebedor] = useState('');
   const [venc, setVenc] = useState('');
   const [parcelado, setParcelado] = useState(false);
   const [parcelas, setParcelas] = useState('2');
@@ -64,6 +67,10 @@ export default function VendaForm() {
       toast('Selecione o cliente', 'err');
       return;
     }
+    if (recDiferente && !recebedor.trim()) {
+      toast('Informe o nome de quem vai receber', 'err');
+      return;
+    }
     if (tipo === 'prazo' && !venc) {
       toast(parcelado ? 'Informe o vencimento da 1ª parcela' : 'Informe o vencimento', 'err');
       return;
@@ -79,6 +86,7 @@ export default function VendaForm() {
       clienteId: clienteId || null,
       vendedor: vdr?.nome || '',
       vendedorId: vendedorId || null,
+      recebedor: recDiferente ? recebedor.trim() : '',
       venc,
       parcelado,
       parcelas: parcelasN,
@@ -89,6 +97,8 @@ export default function VendaForm() {
       setQty('1');
       setClienteId('');
       setVendedorId('');
+      setRecDiferente(false);
+      setRecebedor('');
       setVenc('');
       setParcelado(false);
       setParcelas('2');
@@ -138,7 +148,7 @@ export default function VendaForm() {
       </div>
 
       <div className="mb-2.5">
-        <FormGroup label="Cliente">
+        <FormGroup label="Comprador (cliente)">
           {!clientes.length ? (
             <Select disabled value="">
               <option value="">— Cadastre clientes primeiro —</option>
@@ -155,6 +165,8 @@ export default function VendaForm() {
           )}
         </FormGroup>
       </div>
+
+      <RecebedorField diferente={recDiferente} nome={recebedor} onDiferente={setRecDiferente} onNome={setRecebedor} />
 
       <div className="mb-2.5">
         <FormGroup label="Vendedor (opcional)">

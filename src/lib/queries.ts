@@ -106,6 +106,7 @@ export interface VendaInsert {
   cliente_id: number | null;
   vendedor: string | null;
   vendedor_id: number | null;
+  recebedor?: string | null;
   data: string;
   status: string;
   venc: string | null;

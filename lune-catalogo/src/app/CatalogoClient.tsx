@@ -11,6 +11,25 @@ interface Perfume {
   genero: Genero;
   preco: number;
   tipo: string | null;
+  preco25?: number;
+}
+
+const SUFIXO_25 = / 25ml$/;
+
+// No cadastro, a versão de 25ml é um perfume à parte ("Nome 25ml"). Aqui ela vira
+// um segundo preço na linha do perfume de 100ml, com a mesma marca e gênero.
+function juntar25ml(lista: Perfume[]): Perfume[] {
+  const chave = (nome: string, p: Perfume) => `${nome}|${p.marca}|${p.genero}`;
+  const de100 = new Map<string, Perfume>();
+  for (const p of lista) if (!SUFIXO_25.test(p.nome)) de100.set(chave(p.nome, p), { ...p });
+  const sozinhas: Perfume[] = [];
+  for (const p of lista) {
+    if (!SUFIXO_25.test(p.nome)) continue;
+    const base = de100.get(chave(p.nome.replace(SUFIXO_25, ''), p));
+    if (base) base.preco25 = p.preco;
+    else sozinhas.push(p);
+  }
+  return [...de100.values(), ...sozinhas];
 }
 
 const GENERO_LABEL: Record<Genero, string> = {
@@ -41,7 +60,8 @@ function groupByMarca(perfumes: Perfume[]) {
   return [...marcas.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
 }
 
-export default function CatalogoClient({ perfumes }: { perfumes: Perfume[] }) {
+export default function CatalogoClient({ perfumes: todos }: { perfumes: Perfume[] }) {
+  const perfumes = useMemo(() => juntar25ml(todos), [todos]);
   const [q, setQ] = useState('');
   const [activeGenero, setActiveGenero] = useState<GeneroFiltro>('all');
 
@@ -83,7 +103,7 @@ export default function CatalogoClient({ perfumes }: { perfumes: Perfume[] }) {
             </span>
             <span className="tagline">Catálogo</span>
           </div>
-          <p className="subhead">Fragrâncias inspiradas nas grandes casas de perfumaria — {perfumes.length} opções, frascos de 100ml.</p>
+          <p className="subhead">Fragrâncias inspiradas nas grandes casas de perfumaria — {perfumes.length} opções, frascos de 100ml{perfumes.some((p) => p.preco25) ? ' e 25ml' : ''}.</p>
           <p className="top-note">⏳ Prazo de produção: até 25 dias</p>
           <div className="controls">
             <label className="search">
@@ -137,10 +157,14 @@ export default function CatalogoClient({ perfumes }: { perfumes: Perfume[] }) {
                                 {p.nome}
                               </span>
                               <span className="item-meta">
-                                100ml{p.tipo ? ` · ${p.tipo}` : ''}
+                                {SUFIXO_25.test(p.nome) ? '25ml' : p.preco25 ? '100ml · 25ml' : '100ml'}
+                                {p.tipo ? ` · ${p.tipo}` : ''}
                               </span>
                             </span>
-                            <span className="item-price">R$ {fmtPreco(p.preco)}</span>
+                            <span className="item-price">
+                              R$ {fmtPreco(p.preco)}
+                              {p.preco25 != null && <span className="item-price-25">25ml R$ {fmtPreco(p.preco25)}</span>}
+                            </span>
                           </li>
                         ))}
                       </ul>

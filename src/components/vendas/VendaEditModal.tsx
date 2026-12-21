@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Modal from '@/components/shared/Modal';
 import { Btn, FormGroup, Input, MaskedDecimalInput, Select } from '@/components/shared/ui';
 import SearchSelect from '@/components/shared/SearchSelect';
+import RecebedorField from './RecebedorField';
 import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
 import { fmt } from '@/lib/format';
@@ -23,6 +24,8 @@ export default function VendaEditModal({ itens, onClose }: VendaEditModalProps) 
   const [preco, setPreco] = useState(0);
   const [clienteId, setClienteId] = useState<number | ''>('');
   const [vendedorId, setVendedorId] = useState<number | ''>('');
+  const [recDiferente, setRecDiferente] = useState(false);
+  const [recebedor, setRecebedor] = useState('');
   const [venc, setVenc] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -37,6 +40,8 @@ export default function VendaEditModal({ itens, onClose }: VendaEditModalProps) 
     setPreco(itens[0].qty > 0 ? total / itens[0].qty : 0);
     setClienteId(itens[0].cliente_id ?? '');
     setVendedorId(itens[0].vendedor_id ?? '');
+    setRecDiferente(!!itens[0].recebedor);
+    setRecebedor(itens[0].recebedor || '');
     setVenc(itens[0].venc || '');
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [itens]);
@@ -47,6 +52,10 @@ export default function VendaEditModal({ itens, onClose }: VendaEditModalProps) 
     if (!itens || !perfId) return;
     if (!clienteId) {
       toast('Selecione o cliente', 'err');
+      return;
+    }
+    if (recDiferente && !recebedor.trim()) {
+      toast('Informe o nome de quem vai receber', 'err');
       return;
     }
     const cli = clientes.find((c) => c.id === clienteId);
@@ -60,6 +69,7 @@ export default function VendaEditModal({ itens, onClose }: VendaEditModalProps) 
       clienteId: clienteId || null,
       vendedor: vdr?.nome || '',
       vendedorId: vendedorId || null,
+      recebedor: recDiferente ? recebedor.trim() : '',
       venc: single && single.status === 'pendente' ? venc : undefined,
     });
     setSaving(false);
@@ -108,7 +118,7 @@ export default function VendaEditModal({ itens, onClose }: VendaEditModalProps) 
         </FormGroup>
       </div>
       <div className="mb-2.5">
-        <FormGroup label="Cliente">
+        <FormGroup label="Comprador (cliente)">
           {!clientes.length ? (
             <Select disabled value="">
               <option value="">— Cadastre clientes primeiro —</option>
@@ -125,6 +135,8 @@ export default function VendaEditModal({ itens, onClose }: VendaEditModalProps) 
           )}
         </FormGroup>
       </div>
+      <RecebedorField diferente={recDiferente} nome={recebedor} onDiferente={setRecDiferente} onNome={setRecebedor} />
+
       <div className="mb-2.5">
         <FormGroup label="Vendedor (opcional)">
           {!vendedores.length ? (
