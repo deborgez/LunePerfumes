@@ -5,7 +5,7 @@ import { IconDownload, IconReportAnalytics } from '@tabler/icons-react';
 import { Btn, Card, CardHeader, Select, StatCard } from '@/components/shared/ui';
 import { fd, fmt, tod } from '@/lib/format';
 import { mesesComMovimento, paraCsv } from '@/lib/relatorio';
-import { ehPresente, resumoVendas } from '@/lib/vendasGrouping';
+import { ehPresente, resumoVendas, nomeComVolume } from '@/lib/vendasGrouping';
 import type { Perfume, Venda } from '@/lib/types';
 
 export default function RelatorioVendas({ vendas: todas, perfumes }: { vendas: Venda[]; perfumes: Perfume[] }) {
@@ -21,7 +21,7 @@ export default function RelatorioVendas({ vendas: todas, perfumes }: { vendas: V
         fd(v.data),
         v.cliente || '',
         v.recebedor || '',
-        perfumes.find((p) => p.id === v.perf_id)?.nome || '',
+        nomeComVolume(perfumes.find((p) => p.id === v.perf_id)),
         v.qty,
         ehPresente(v) ? 'Presente' : v.tipo === 'avista' ? 'À vista' : 'A prazo',
         v.parcela_num ? `${v.parcela_num} de ${v.parcela_total}` : '',

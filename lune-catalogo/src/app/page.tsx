@@ -9,6 +9,7 @@ interface Perfume {
   genero: 'feminino' | 'masculino' | 'compartilhavel';
   preco: number;
   tipo: string | null;
+  ml?: number;
 }
 
 async function getPerfumes(): Promise<Perfume[]> {
@@ -21,12 +22,18 @@ async function getPerfumes(): Promise<Perfume[]> {
   try {
     // O Supabase devolve no máximo 1000 linhas por consulta.
     const todos: Perfume[] = [];
+    // Sem a permissão de ler "ml" (legacy/migration_catalogo_volume.sql), busca sem a coluna.
+    let colunas = 'id,nome,marca,genero,preco,tipo,ml';
     for (;;) {
       const res = await fetch(
-        `${url}/rest/v1/perfumes?select=id,nome,marca,genero,preco,tipo&order=nome.asc,id.asc&limit=1000&offset=${todos.length}`,
+        `${url}/rest/v1/perfumes?select=${colunas}&order=nome.asc,id.asc&limit=1000&offset=${todos.length}`,
         { headers: { apikey: key, Authorization: `Bearer ${key}` }, next: { revalidate } }
       );
-      if (!res.ok) return [];
+      if (!res.ok) {
+        if (!colunas.endsWith(',ml')) return [];
+        colunas = colunas.replace(',ml', '');
+        continue;
+      }
       const pagina: Perfume[] = await res.json();
       todos.push(...pagina);
       if (pagina.length < 1000) return todos;

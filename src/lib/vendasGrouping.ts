@@ -90,7 +90,7 @@ export function agruparPorClienteECompra(vendas: Venda[], perfumes: Perfume[]): 
     let compra = clienteGroup.compras.find((c) => c.key === compraKey);
     if (!compra) {
       const p = perfumes.find((p) => p.id === v.perf_id);
-      compra = { key: compraKey, perfumeNome: p ? p.nome : '—', qty: v.qty, parcelaTotal: v.parcela_total, itens: [] };
+      compra = { key: compraKey, perfumeNome: nomeComVolume(p), qty: v.qty, parcelaTotal: v.parcela_total, itens: [] };
       clienteGroup.compras.push(compra);
     }
     compra.itens.push(v);
@@ -103,6 +103,13 @@ export function agruparPorClienteECompra(vendas: Venda[], perfumes: Perfume[]): 
   });
   clientes.sort((a, b) => a.clienteNome.localeCompare(b.clienteNome, 'pt-BR'));
   return clientes;
+}
+
+// Nas telas, o volume aparece ao lado do nome quando não é o frasco padrão de 100 ml.
+// Não faz parte do nome: a etiqueta sai só com o nome.
+export function nomeComVolume(p?: Perfume): string {
+  if (!p) return '—';
+  return p.ml === 100 || /\d ?ml$/i.test(p.nome) ? p.nome : `${p.nome} (${p.ml} ml)`;
 }
 
 // Presente: venda à vista de valor zero (baixa o estoque, não entra dinheiro).

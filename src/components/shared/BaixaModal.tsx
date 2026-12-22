@@ -6,6 +6,7 @@ import { Btn, FormGroup, MaskedDecimalInput } from './ui';
 import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
 import { fmt } from '@/lib/format';
+import { nomeComVolume } from '@/lib/vendasGrouping';
 import type { Perfume, Venda } from '@/lib/types';
 
 interface BaixaModalProps {
@@ -61,7 +62,7 @@ export default function BaixaModal({ open, onClose, venda, perfumes }: BaixaModa
       }
     >
       <p className="mb-3 text-sm leading-relaxed text-[var(--text-muted)]">
-        Recebimento de {venda.cliente || '—'} referente a {p ? p.nome : ''} × {venda.qty}
+        Recebimento de {venda.cliente || '—'} referente a {p ? nomeComVolume(p) : ''} × {venda.qty}
         {venda.parcela_num && venda.parcela_total ? ` (parcela ${venda.parcela_num}/${venda.parcela_total})` : ''} — total em aberto:{' '}
         <strong>{fmt(venda.receita_valor)}</strong>
       </p>

@@ -6,7 +6,7 @@ import { useData } from '@/context/DataContext';
 import { StatCard, Card, CardHeader, Badge, Select, Btn } from '@/components/shared/ui';
 import LancamentoModal from '@/components/caixa/LancamentoModal';
 import { fd, fmt, tod } from '@/lib/format';
-import { ehPresente } from '@/lib/vendasGrouping';
+import { ehPresente, nomeComVolume } from '@/lib/vendasGrouping';
 import { mesesComMovimento, paraCsv } from '@/lib/relatorio';
 import type { Lancamento } from '@/lib/types';
 
@@ -62,7 +62,7 @@ export default function CaixaPage() {
         fd(v.data),
         ehPresente(v) ? 'Presente' : v.tipo === 'avista' ? 'Venda à vista' : 'Venda a prazo',
         v.cliente || '',
-        perfumes.find((p) => p.id === v.perf_id)?.nome || '',
+        nomeComVolume(perfumes.find((p) => p.id === v.perf_id)),
         v.qty,
         v.parcela_num ? `${v.parcela_num} de ${v.parcela_total}` : '',
         v.venc ? fd(v.venc) : '',
@@ -216,7 +216,7 @@ export default function CaixaPage() {
                     <tr key={v.id} className="border-b border-[var(--tbl-border)] last:border-0 hover:bg-[var(--tbl-hover)]">
                       <td className="px-3 py-2.5 text-[var(--text)]">{fd(v.data)}</td>
                       <td className="px-3 py-2.5 text-[var(--text)]">
-                        <strong>{p ? p.nome : '—'}</strong>
+                        <strong>{nomeComVolume(p)}</strong>
                         {v.parcela_num && v.parcela_total ? (
                           <div className="mt-0.5 text-[11px] text-[var(--text-hint)]">Parcela {v.parcela_num}/{v.parcela_total}</div>
                         ) : null}
@@ -255,7 +255,7 @@ export default function CaixaPage() {
                 <div key={v.id} className="mb-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-[var(--shadow)]">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <div className="text-sm font-semibold text-[var(--text)]">{p ? p.nome : '—'}</div>
+                      <div className="text-sm font-semibold text-[var(--text)]">{nomeComVolume(p)}</div>
                       <div className="mt-[3px] text-xs text-[var(--text-muted)]">
                         {fd(v.data)}
                         {v.cliente ? ` · ${v.cliente}` : ''}

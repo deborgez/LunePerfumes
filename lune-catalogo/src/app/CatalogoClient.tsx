@@ -11,20 +11,23 @@ interface Perfume {
   genero: Genero;
   preco: number;
   tipo: string | null;
+  ml?: number;
   preco25?: number;
 }
 
 const SUFIXO_25 = / 25ml$/;
 
-// No cadastro, a versão de 25ml é um perfume à parte ("Nome 25ml"). Aqui ela vira
+const eh25 = (p: Perfume) => p.ml === 25 || SUFIXO_25.test(p.nome);
+
+// No cadastro, a versão de 25ml é um perfume à parte, com o mesmo nome. Aqui ela vira
 // um segundo preço na linha do perfume de 100ml, com a mesma marca e gênero.
 function juntar25ml(lista: Perfume[]): Perfume[] {
   const chave = (nome: string, p: Perfume) => `${nome}|${p.marca}|${p.genero}`;
   const de100 = new Map<string, Perfume>();
-  for (const p of lista) if (!SUFIXO_25.test(p.nome)) de100.set(chave(p.nome, p), { ...p });
+  for (const p of lista) if (!eh25(p)) de100.set(chave(p.nome, p), { ...p });
   const sozinhas: Perfume[] = [];
   for (const p of lista) {
-    if (!SUFIXO_25.test(p.nome)) continue;
+    if (!eh25(p)) continue;
     const base = de100.get(chave(p.nome.replace(SUFIXO_25, ''), p));
     if (base) base.preco25 = p.preco;
     else sozinhas.push(p);
@@ -157,7 +160,7 @@ export default function CatalogoClient({ perfumes: todos }: { perfumes: Perfume[
                                 {p.nome}
                               </span>
                               <span className="item-meta">
-                                {p.preco25 != null ? p.tipo || '\u00a0' : `${SUFIXO_25.test(p.nome) ? '25ml' : '100ml'}${p.tipo ? ` · ${p.tipo}` : ''}`}
+                                {p.preco25 != null ? p.tipo || '\u00a0' : `${eh25(p) ? '25ml' : '100ml'}${p.tipo ? ` · ${p.tipo}` : ''}`}
                               </span>
                             </span>
                             <span className="item-price">

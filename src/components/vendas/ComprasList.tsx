@@ -1,5 +1,6 @@
 'use client';
 
+import { nomeComVolume } from '@/lib/vendasGrouping';
 import { useState } from 'react';
 import { IconCash, IconChevronDown, IconChevronUp, IconEdit, IconTag, IconTrash } from '@tabler/icons-react';
 import { Badge, Btn } from '@/components/shared/ui';
@@ -44,7 +45,7 @@ export default function ComprasList({
   }
 
   function handleExcluir(c: Compra) {
-    if (!confirm(`Excluir a venda de "${c.perfumeNome}" para ${c.clienteNome}? O estoque consumido será devolvido.`)) return;
+    if (!confirm(`Excluir a venda de "${nomeComVolume(perfumes.find((p) => p.id === c.perfId))}" para ${c.clienteNome}? O estoque consumido será devolvido.`)) return;
     onExcluir(c.itens);
   }
 
@@ -65,7 +66,7 @@ export default function ComprasList({
               >
                 <span className="text-[13px] font-semibold text-[var(--text)]">{c.clienteNome}</span>
                 <span className="order-3 text-[12px] text-[var(--text-muted)] md:order-none">
-                  {c.perfumeNome} ×{c.qty}
+                  {nomeComVolume(perfumes.find((p) => p.id === c.perfId))} ×{c.qty}
                 </span>
                 <span className="order-4 text-right text-[11px] text-[var(--text-hint)] md:order-none md:text-left">{parcelasTexto(c)}</span>
                 <span

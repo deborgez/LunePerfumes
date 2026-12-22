@@ -1,5 +1,6 @@
 'use client';
 
+import { nomeComVolume } from '@/lib/vendasGrouping';
 import { useEffect, useState } from 'react';
 import { IconCheck, IconShoppingCart } from '@tabler/icons-react';
 import { Btn, Card, CardHeader, FormGroup, Input, MaskedDecimalInput, Select } from '@/components/shared/ui';
@@ -118,7 +119,7 @@ export default function VendaForm() {
             </Select>
           ) : (
             <SearchSelect
-              options={perfumes.map((p) => ({ value: p.id, label: p.nome, sublabel: `${p.marca} — ${fmt(p.preco)}` }))}
+              options={perfumes.map((p) => ({ value: p.id, label: nomeComVolume(p), sublabel: `${p.marca} — ${fmt(p.preco)}` }))}
               value={currentPerfId ?? ''}
               onChange={setPerfId}
               placeholder="Buscar perfume..."

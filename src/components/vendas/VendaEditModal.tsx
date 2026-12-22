@@ -1,5 +1,6 @@
 'use client';
 
+import { nomeComVolume } from '@/lib/vendasGrouping';
 import { useEffect, useState } from 'react';
 import Modal from '@/components/shared/Modal';
 import { Btn, FormGroup, Input, MaskedDecimalInput, Select } from '@/components/shared/ui';
@@ -101,7 +102,7 @@ export default function VendaEditModal({ itens, onClose }: VendaEditModalProps) 
       <div className="mb-2.5">
         <FormGroup label="Perfume">
           <SearchSelect
-            options={perfumes.map((p) => ({ value: p.id, label: p.nome, sublabel: `${p.marca} — ${fmt(p.preco)}` }))}
+            options={perfumes.map((p) => ({ value: p.id, label: nomeComVolume(p), sublabel: `${p.marca} — ${fmt(p.preco)}` }))}
             value={perfId}
             onChange={setPerfId}
             placeholder="Buscar perfume..."
